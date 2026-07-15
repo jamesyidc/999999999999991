@@ -824,15 +824,23 @@ function buildAnnotations(data) {
   }
 
   // ── 3. Settlement node vertical lines + pre-hour warning + H/L marks ──
-  // Nodes: UTC 0,4,8,12,16,20.
+  // Nodes: UTC 0,4,8,12,16,20  →  Beijing(UTC+8): 8,12,16,20,0,4
+  // All labels shown in BEIJING TIME (UTC+8).
   // (A) Yellow dashed line AT the settlement node
-  // (B) Orange dashed "1h warning" line at the hour BEFORE each node (e.g. 7:00 before 8:00)
+  // (B) Orange dashed "1h warning" line at the hour BEFORE each node
   // (C) Red dot H + Blue dot L: highest/lowest price in the 60min window before the node
-  const SETTLE_HOURS    = new Set([0, 4, 8, 12, 16, 20]);
-  // Pre-warning hours = 1 hour before each node
-  const WARN_HOURS      = new Set([23, 3, 7, 11, 15, 19]);  // (node-1+24)%24
-  // Map warn hour → which node it precedes (for label)
-  const WARN_TO_NODE    = { 23:0, 3:4, 7:8, 11:12, 15:16, 19:20 };
+  const SETTLE_HOURS = new Set([0, 4, 8, 12, 16, 20]);   // UTC hours
+  const WARN_HOURS   = new Set([23, 3, 7, 11, 15, 19]);  // UTC hours = 1h before each node
+
+  // UTC hour → Beijing hour label for the settlement node
+  // UTC 0→8, 4→12, 8→16, 12→20, 16→0(24), 20→4
+  const UTC_TO_BJT_SETTLE = { 0:8, 4:12, 8:16, 12:20, 16:0, 20:4 };
+  // UTC warning hour → BJT label of the node it precedes
+  // UTC 23→BJT 8(次日), 3→12, 7→16, 11→20, 15→0(24), 19→4
+  const UTC_TO_BJT_WARN   = { 23:8, 3:12, 7:16, 11:20, 15:0, 19:4 };
+
+  // Format hour as "HH:00"，0点显示为"24:00"更直觉
+  const fmtHour = h => h === 0 ? '24:00' : `${String(h).padStart(2,'0')}:00`;
 
   let lastSettleIdx = -99;
   let lastWarnIdx   = -99;
@@ -843,14 +851,14 @@ function buildAnnotations(data) {
     const hUTC = dt.getUTCHours();
     const mUTC = dt.getUTCMinutes();
 
-    // ── (B) Pre-warning line: 1h before settlement (e.g. 7:00, 11:00 …) ──
+    // ── (B) Pre-warning line ──
     if (WARN_HOURS.has(hUTC) && mUTC < 2 && (i - lastWarnIdx) >= 3) {
       lastWarnIdx = i;
-      const nextNode  = WARN_TO_NODE[hUTC];
-      const warnLabel = `距${String(nextNode).padStart(2,'0')}:00结算 1H`;
+      const bjtNode   = UTC_TO_BJT_WARN[hUTC];
+      const warnLabel = `距${fmtHour(bjtNode)}结算 1H`;
       const warnLine  = {
         type:'line', xMin:i, xMax:i,
-        borderColor:'rgba(251,146,60,.80)',   // orange-400
+        borderColor:'rgba(251,146,60,.80)',
         borderWidth:1.5, borderDash:[4,4],
         label:{ content:warnLabel, display:true, position:'start',
                 color:'#fb923c', font:{size:8, weight:'bold'},
@@ -865,8 +873,8 @@ function buildAnnotations(data) {
     if (i - lastSettleIdx < 3) continue;
     lastSettleIdx = i;
 
-    const nodeHour = hUTC;
-    const label    = `${String(nodeHour).padStart(2,'0')}:00结算`;
+    const bjtHour = UTC_TO_BJT_SETTLE[hUTC];
+    const label   = `${fmtHour(bjtHour)}结算`;
 
     const lineObj = {
       type:'line', xMin:i, xMax:i,
