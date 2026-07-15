@@ -410,7 +410,8 @@ requests==2.33.0    # HTTP 客户端，抓 OKX API</pre>
     <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e; width:160px">红色背景区间</td><td style="padding:3px 0; color:#e6edf3">funding_rate &gt; +0.4%</td></tr>
     <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">紫色背景区间</td><td style="padding:3px 0; color:#e6edf3">funding_rate &lt; -0.4%</td></tr>
     <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">红虚线</td><td style="padding:3px 0; color:#e6edf3">±0.4% 阈值线（FR 图固定）</td></tr>
-    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">黄色虚线竖线</td><td style="padding:3px 0; color:#e6edf3">UTC 0/4/8/12/16/20 结算节点</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">黄色虚线竖线</td><td style="padding:3px 0; color:#e6edf3">UTC 0/4/8/12/16/20 结算节点整点</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#f97316">橙色虚线竖线</td><td style="padding:3px 0; color:#e6edf3">结算前1H预警线（UTC 23/3/7/11/15/19 整点），提示进入最后1小时</td></tr>
     <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">红点 H</td><td style="padding:3px 0; color:#e6edf3">结算节点前 60 分钟内最高价</td></tr>
     <tr><td style="padding:3px 8px 3px 0; color:#8b949e">蓝点 L</td><td style="padding:3px 0; color:#e6edf3">结算节点前 60 分钟内最低价</td></tr>
   </table>
@@ -593,6 +594,7 @@ tail -1 /home/user/webapp/data/skhynix_$(date +%Y-%m-%d).jsonl | python3 -m json
       <div class="leg-item"><div class="leg-box" style="background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5)"></div>费率 &gt;+0.4% 区段</div>
       <div class="leg-item"><div class="leg-box" style="background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.5)"></div>费率 &lt;-0.4% 区段</div>
       <div class="leg-item"><div class="leg-line" style="background:var(--yellow);height:2px;border-top:2px dashed var(--yellow)"></div>结算整点</div>
+      <div class="leg-item"><div class="leg-line" style="background:var(--orange);height:2px;border-top:2px dashed var(--orange)"></div>结算前1H预警</div>
     </div>
   </div>
 
@@ -623,6 +625,7 @@ tail -1 /home/user/webapp/data/skhynix_$(date +%Y-%m-%d).jsonl | python3 -m json
       <div class="leg-item"><div class="leg-line" style="background:rgba(139,92,246,0.8);border-top:2px dashed #8b5cf6;height:0"></div>斜率(右轴)</div>
       <div class="leg-item"><div class="leg-line" style="background:var(--red);border-top:2px dashed var(--red);height:0"></div>±0.4% 阈值线</div>
       <div class="leg-item"><div class="leg-line" style="background:var(--yellow);border-top:2px dashed var(--yellow);height:0"></div>结算整点</div>
+      <div class="leg-item"><div class="leg-line" style="background:var(--orange);border-top:2px dashed var(--orange);height:0"></div>结算前1H预警</div>
     </div>
   </div>
 
@@ -820,28 +823,51 @@ function buildAnnotations(data) {
     _addFRBox(pa, fa, boxState.start, data.length - 1, boxState.isPos, boxIdx++);
   }
 
-  // ── 3. Settlement node vertical lines + pre-hour H/L marks ──
-  // Nodes: UTC 0,4,8,12,16,20. Mark vertical line at node,
-  // then find high/low price in the preceding 60 minutes and mark on price chart.
-  const SETTLE_HOURS = new Set([0, 4, 8, 12, 16, 20]);
+  // ── 3. Settlement node vertical lines + pre-hour warning + H/L marks ──
+  // Nodes: UTC 0,4,8,12,16,20.
+  // (A) Yellow dashed line AT the settlement node
+  // (B) Orange dashed "1h warning" line at the hour BEFORE each node (e.g. 7:00 before 8:00)
+  // (C) Red dot H + Blue dot L: highest/lowest price in the 60min window before the node
+  const SETTLE_HOURS    = new Set([0, 4, 8, 12, 16, 20]);
+  // Pre-warning hours = 1 hour before each node
+  const WARN_HOURS      = new Set([23, 3, 7, 11, 15, 19]);  // (node-1+24)%24
+  // Map warn hour → which node it precedes (for label)
+  const WARN_TO_NODE    = { 23:0, 3:4, 7:8, 11:12, 15:16, 19:20 };
+
   let lastSettleIdx = -99;
+  let lastWarnIdx   = -99;
 
   for (let i = 0; i < data.length; i++) {
-    const d   = data[i];
-    const dt  = new Date(d.ts_ms);
+    const d    = data[i];
+    const dt   = new Date(d.ts_ms);
     const hUTC = dt.getUTCHours();
     const mUTC = dt.getUTCMinutes();
 
-    // detect crossing into a settlement node (within first 2 minutes)
+    // ── (B) Pre-warning line: 1h before settlement (e.g. 7:00, 11:00 …) ──
+    if (WARN_HOURS.has(hUTC) && mUTC < 2 && (i - lastWarnIdx) >= 3) {
+      lastWarnIdx = i;
+      const nextNode  = WARN_TO_NODE[hUTC];
+      const warnLabel = `距${String(nextNode).padStart(2,'0')}:00结算 1H`;
+      const warnLine  = {
+        type:'line', xMin:i, xMax:i,
+        borderColor:'rgba(251,146,60,.80)',   // orange-400
+        borderWidth:1.5, borderDash:[4,4],
+        label:{ content:warnLabel, display:true, position:'start',
+                color:'#fb923c', font:{size:8, weight:'bold'},
+                backgroundColor:'rgba(0,0,0,.55)', padding:3 }
+      };
+      pa[`warn_${i}`] = { ...warnLine };
+      fa[`warn_${i}`] = { ...warnLine };
+    }
+
+    // ── (A) Settlement node line ──
     if (!SETTLE_HOURS.has(hUTC) || mUTC >= 2) continue;
     if (i - lastSettleIdx < 3) continue;
     lastSettleIdx = i;
 
-    const nodeHour = hUTC;           // e.g. 0,4,8,12,16,20
-    const prevHour = (nodeHour + 23) % 24;
+    const nodeHour = hUTC;
     const label    = `${String(nodeHour).padStart(2,'0')}:00结算`;
 
-    // vertical line on both charts
     const lineObj = {
       type:'line', xMin:i, xMax:i,
       borderColor:'rgba(245,158,11,.75)',
@@ -853,9 +879,9 @@ function buildAnnotations(data) {
     pa[`settle_${i}`] = { ...lineObj };
     fa[`settle_${i}`] = { ...lineObj };
 
-    // ── find preceding-hour data (prevHour:00 ~ nodeHour:00) ──
+    // ── (C) Find H/L in the 60min window before this node ──
     const windowMs = 60 * 60 * 1000;
-    const nodeTs   = d.ts_ms - mUTC * 60000;   // approx exact node time
+    const nodeTs   = d.ts_ms - mUTC * 60000;
     const winStart = nodeTs - windowMs;
 
     let hiPrice = -Infinity, hiIdx = -1;
@@ -869,7 +895,6 @@ function buildAnnotations(data) {
       if (p < loPrice) { loPrice = p; loIdx = j; }
     }
 
-    // mark high on price chart
     if (hiIdx >= 0 && hiIdx !== loIdx) {
       pa[`hi_${i}`] = {
         type:'point', xValue:hiIdx, yValue:hiPrice,
@@ -882,7 +907,6 @@ function buildAnnotations(data) {
       };
     }
 
-    // mark low on price chart
     if (loIdx >= 0 && hiIdx !== loIdx) {
       pa[`lo_${i}`] = {
         type:'point', xValue:loIdx, yValue:loPrice,
