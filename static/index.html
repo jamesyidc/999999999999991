@@ -181,6 +181,313 @@
 </head>
 <body>
 
+<!-- ══════════════════════════════════════════════════════════════
+     系统文档手册 — 可折叠，用于备份恢复参考
+     ══════════════════════════════════════════════════════════════ -->
+<details id="sysDoc" style="
+  background:#0d1117; border:1px solid #30363d; border-radius:0;
+  font-family:'Cascadia Code','Fira Code','Consolas',monospace; font-size:12px; line-height:1.7;
+  color:#c9d1d9; position:relative; z-index:200;">
+
+  <summary style="
+    padding:10px 20px; cursor:pointer; user-select:none;
+    background:linear-gradient(90deg,#161b22,#0d1117);
+    border-bottom:1px solid #21262d; list-style:none;
+    display:flex; align-items:center; gap:10px; font-size:12px; color:#8b949e;">
+    <span style="font-size:15px">📋</span>
+    <span style="color:#58a6ff; font-weight:600; letter-spacing:.03em;">系统文档手册</span>
+    <span style="color:#30363d">|</span>
+    <span>依赖 · 业务逻辑 · API · 数据格式 · 恢复指南</span>
+    <span style="margin-left:auto; color:#6e7681; font-size:11px">点击展开 ▼</span>
+  </summary>
+
+  <div style="padding:20px 28px 24px; max-height:80vh; overflow-y:auto; background:#0d1117;">
+
+<!-- ─────────────────────────────────────────────
+  § 1  项目概览
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 1 &nbsp;项目概览
+  </div>
+  <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+    <tr><td style="color:#8b949e; padding:3px 0; width:140px">项目名称</td><td style="color:#e6edf3">SK海力士永续合约资金费率监控系统</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">监控标的</td><td style="color:#e6edf3">SKHYNIX-USDT-SWAP（OKX 永续合约）</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">采集频率</td><td style="color:#e6edf3">每 60 秒抓取一次，每次写入一条 JSONL 记录</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">前端刷新</td><td style="color:#e6edf3">每 15 秒 poll /api/latest；每 10 分钟刷新日期列表</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">运行端口</td><td style="color:#e6edf3">8080（Flask，0.0.0.0 绑定）</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">工作目录</td><td style="color:#e6edf3">/home/user/webapp/</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">数据目录</td><td style="color:#e6edf3">/home/user/webapp/data/skhynix_YYYY-MM-DD.jsonl</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">日志文件</td><td style="color:#e6edf3">/home/user/webapp/logs/server.log</td></tr>
+  </table>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 2  文件结构
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 2 &nbsp;文件结构
+  </div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:12px 16px; overflow-x:auto; color:#e6edf3; font-size:11px; margin:0">webapp/
+├── server.py              # Flask 主服务 + 后台采集线程
+├── static/
+│   └── index.html         # 全部前端（单文件，含 CSS + JS）
+├── data/
+│   └── skhynix_YYYY-MM-DD.jsonl   # 每日数据文件（★ 最重要资产）
+├── logs/
+│   └── server.log         # 服务运行日志
+└── requirements.txt       # Python 依赖（flask flask-cors requests）</pre>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 3  Python 依赖
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 3 &nbsp;Python 依赖（server.py）
+  </div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:12px 16px; overflow-x:auto; color:#e6edf3; font-size:11px; margin:0 0 10px"># requirements.txt
+flask>=2.3
+flask-cors>=4.0
+requests>=2.31</pre>
+  <div style="color:#8b949e; font-size:11px">安装命令：<code style="background:#21262d; padding:1px 6px; border-radius:3px; color:#79c0ff">pip install flask flask-cors requests</code></div>
+  <div style="margin-top:8px; color:#8b949e; font-size:11px">标准库（无需安装）：json · os · time · threading · logging · datetime · timezone</div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 4  前端依赖（CDN）
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 4 &nbsp;前端依赖（CDN，index.html head）
+  </div>
+  <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+    <thead>
+      <tr style="color:#8b949e; border-bottom:1px solid #21262d;">
+        <th style="text-align:left; padding:4px 8px 4px 0; font-weight:600">库</th>
+        <th style="text-align:left; padding:4px 8px; font-weight:600">版本</th>
+        <th style="text-align:left; padding:4px 0; font-weight:600">用途</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #161b22">
+        <td style="padding:4px 8px 4px 0; color:#79c0ff">chart.js</td>
+        <td style="padding:4px 8px; color:#e6edf3">4.4.0</td>
+        <td style="padding:4px 0; color:#8b949e">价格图 + 资金费率图渲染</td>
+      </tr>
+      <tr>
+        <td style="padding:4px 8px 4px 0; color:#79c0ff">chartjs-plugin-annotation</td>
+        <td style="padding:4px 8px; color:#e6edf3">3.0.1</td>
+        <td style="padding:4px 0; color:#8b949e">图表标注：阈值线、结算竖线、H/L 点</td>
+      </tr>
+    </tbody>
+  </table>
+  <div style="margin-top:8px; color:#8b949e; font-size:11px">⚠️ 升级 chart.js 需同步升级 annotation 插件，两者版本需匹配</div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 5  OKX API 接口
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 5 &nbsp;OKX Public API（无需 Key）
+  </div>
+  <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+    <thead>
+      <tr style="color:#8b949e; border-bottom:1px solid #21262d;">
+        <th style="text-align:left; padding:4px 8px 4px 0; font-weight:600">用途</th>
+        <th style="text-align:left; padding:4px 0; font-weight:600">Endpoint</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #161b22">
+        <td style="padding:4px 8px 4px 0; color:#8b949e">资金费率</td>
+        <td style="padding:4px 0; color:#79c0ff; word-break:break-all">GET /api/v5/public/funding-rate?instId=SKHYNIX-USDT-SWAP</td>
+      </tr>
+      <tr style="border-bottom:1px solid #161b22">
+        <td style="padding:4px 8px 4px 0; color:#8b949e">最新价格 / 24H行情</td>
+        <td style="padding:4px 0; color:#79c0ff; word-break:break-all">GET /api/v5/market/ticker?instId=SKHYNIX-USDT-SWAP</td>
+      </tr>
+      <tr>
+        <td style="padding:4px 8px 4px 0; color:#8b949e">标记价格</td>
+        <td style="padding:4px 0; color:#79c0ff; word-break:break-all">GET /api/v5/public/mark-price?instId=SKHYNIX-USDT-SWAP&amp;instType=SWAP</td>
+      </tr>
+    </tbody>
+  </table>
+  <div style="margin-top:8px; color:#8b949e; font-size:11px">返回字段：fundingRate（原始值，×100 转 %）· nextFundingRate · nextFundingTime(ms) · last · markPx · open24h · high24h · low24h · vol24h</div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 6  JSONL 数据格式（每行一条）
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 6 &nbsp;JSONL 数据格式（每行一条 JSON）
+  </div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:12px 16px; overflow-x:auto; color:#e6edf3; font-size:11px; margin:0">
+{
+  "timestamp":         "2026-07-15T08:23:28+00:00",  // ISO 8601 UTC
+  "ts_ms":             1752572608000,                 // Unix 毫秒时间戳（图表 X 轴依据）
+  "funding_rate":      -0.05647,                      // 已×100，单位 %
+  "next_funding_rate": -0.06120,                      // 预测下次费率 %
+  "next_funding_time": 1752576000000,                 // 下次结算时间 ms
+  "last_price":        1355.79,                       // 最新成交价 USDT
+  "mark_price":        1356.12,                       // 标记价格 USDT
+  "open_24h":          1410.00,
+  "high_24h":          1420.50,
+  "low_24h":           1340.00,
+  "vol_24h":           12345678.9,
+  "slope":             -0.2341,                       // 5分钟费率变化斜率，归一化[-1,1]
+  "is_high_funding":   false,                         // |fr|>0.4% 标志
+  "is_settlement_hour":false,                         // 结算节点后5分钟内标志
+  "situation":         "situation4",                  // 市场情况分类 key
+  "situation_desc":    "费率极低，股价无序波动",         // 人读描述
+  "error":             null                           // 采集错误信息（正常为 null）
+}</pre>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 7  本地 REST API 接口
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 7 &nbsp;本地 REST API（Flask，端口 8080）
+  </div>
+  <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+    <thead>
+      <tr style="color:#8b949e; border-bottom:1px solid #21262d;">
+        <th style="text-align:left; padding:4px 8px 4px 0; font-weight:600; width:210px">路由</th>
+        <th style="text-align:left; padding:4px 0; font-weight:600">说明</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /</td><td style="padding:4px 0; color:#8b949e">返回 static/index.html</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/latest</td><td style="padding:4px 0; color:#8b949e">最新一条记录 JSON，前端 15s 轮询</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/history?limit=N</td><td style="padding:4px 0; color:#8b949e">最近 N 条（默认1440=24h，最大4320=72h），来自内存</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/history/YYYY-MM-DD</td><td style="padding:4px 0; color:#8b949e">从 data/ 目录读取指定日期全量 JSONL</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/dates</td><td style="padding:4px 0; color:#8b949e">返回所有已有 JSONL 文件的日期列表</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/stats</td><td style="padding:4px 0; color:#8b949e">统计摘要（内存数据的 max/min/avg）</td></tr>
+      <tr><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/trigger</td><td style="padding:4px 0; color:#8b949e">手动触发一次采集（调试用）</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 8  核心业务逻辑
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 8 &nbsp;核心业务逻辑
+  </div>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:10px 0 5px">8-1 &nbsp;市场情况分类（server.py classify_situation）</div>
+  <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:10px">
+    <thead><tr style="color:#8b949e; border-bottom:1px solid #21262d;"><th style="text-align:left; padding:3px 8px 3px 0; font-weight:600">Key</th><th style="text-align:left; padding:3px 8px; font-weight:600">触发条件</th><th style="text-align:left; padding:3px 0; font-weight:600">含义</th></tr></thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#f85149">situation1_alert</td><td style="padding:3px 8px; color:#8b949e">价格↑ + 费率↑ + |fr|&gt;0.4%</td><td style="padding:3px 0; color:#e6edf3">⚠️ 诱多警告（高危）</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#ffa657">situation1</td><td style="padding:3px 8px; color:#8b949e">价格↑ + 费率↑</td><td style="padding:3px 0; color:#e6edf3">疑似诱多</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#f0883e">situation2</td><td style="padding:3px 8px; color:#8b949e">价格↓ + 费率↑</td><td style="padding:3px 0; color:#e6edf3">加速下跌，注意4H末1H低点</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#3fb950">situation3</td><td style="padding:3px 8px; color:#8b949e">价格↑ + 费率↓</td><td style="padding:3px 0; color:#e6edf3">真实上涨信号</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">situation4</td><td style="padding:3px 8px; color:#8b949e">|fr| &lt; 0.05%</td><td style="padding:3px 0; color:#e6edf3">费率极低，无序波动</td></tr>
+      <tr><td style="padding:3px 8px 3px 0; color:#8b949e">situation_other</td><td style="padding:3px 8px; color:#8b949e">价格↓ + 费率↓</td><td style="padding:3px 0; color:#e6edf3">双跌</td></tr>
+    </tbody>
+  </table>
+  <div style="color:#8b949e; font-size:11px; margin-bottom:10px">比较窗口：当前记录 vs 6条前记录（约6分钟前）</div>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:10px 0 5px">8-2 &nbsp;斜率计算（calculate_slope）</div>
+  <div style="color:#8b949e; font-size:11px; margin-bottom:10px">取最近 5 条记录做线性回归，斜率归一化到 [-1, 1]。参考值：每分钟变化 0.01% 对应斜率 1.0。</div>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:10px 0 5px">8-3 &nbsp;图表着色逻辑（buildAnnotations，index.html）</div>
+  <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:6px">
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e; width:160px">红色背景区间</td><td style="padding:3px 0; color:#e6edf3">funding_rate &gt; +0.4%</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">紫色背景区间</td><td style="padding:3px 0; color:#e6edf3">funding_rate &lt; -0.4%</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">红虚线</td><td style="padding:3px 0; color:#e6edf3">±0.4% 阈值线（FR 图固定）</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">黄色虚线竖线</td><td style="padding:3px 0; color:#e6edf3">UTC 0/4/8/12/16/20 结算节点</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">红点 H</td><td style="padding:3px 0; color:#e6edf3">结算节点前 60 分钟内最高价</td></tr>
+    <tr><td style="padding:3px 8px 3px 0; color:#8b949e">蓝点 L</td><td style="padding:3px 0; color:#e6edf3">结算节点前 60 分钟内最低价</td></tr>
+  </table>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:10px 0 5px">8-4 &nbsp;结算节点识别（is_settlement_hour / buildAnnotations）</div>
+  <div style="color:#8b949e; font-size:11px">结算整点：UTC 0:00 / 4:00 / 8:00 / 12:00 / 16:00 / 20:00（每 4 小时一次，共 6 次/天）。<br>
+  server.py 标记：节点时刻后 5 分钟内（minute &lt; 5）。<br>
+  前端识别：UTC hour ∈ {0,4,8,12,16,20} 且 minute &lt; 2，防重复：距上一个结算索引 ≥ 3 条。</div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 9  内存 & 数据持久化机制
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 9 &nbsp;内存 &amp; 数据持久化机制
+  </div>
+  <div style="color:#8b949e; font-size:11.5px; line-height:1.9">
+    <div>• <code style="color:#79c0ff; background:#21262d; padding:1px 5px; border-radius:3px">memory_data = []</code> 全局列表，最多保留 <b style="color:#e6edf3">4320 条</b>（约 72 小时）</div>
+    <div>• 每次采集：先写 <b style="color:#e6edf3">JSONL 磁盘</b>（append），再写内存 —— 磁盘是主存储</div>
+    <div>• 服务启动时调用 <code style="color:#79c0ff; background:#21262d; padding:1px 5px; border-radius:3px">load_jsonl_files_to_memory()</code>，读取最近 7 天 JSONL 自动恢复内存</div>
+    <div>• 数据文件按日期分割：data/skhynix_<b style="color:#e6edf3">YYYY-MM-DD</b>.jsonl，每天一个文件</div>
+    <div>• JSONL 文件永远不删除，是最重要的资产 ★</div>
+  </div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 10  启动 & 恢复指南
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 10 &nbsp;启动 &amp; 故障恢复指南
+  </div>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:0 0 6px">正常启动</div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:10px 14px; font-size:11px; color:#e6edf3; margin:0 0 12px">cd /home/user/webapp
+pip install flask flask-cors requests       # 首次或重装后
+mkdir -p data logs
+python server.py                            # 前台运行（Ctrl+C 停止）
+# 或后台：nohup python server.py &gt; logs/server.log 2&gt;&amp;1 &amp;</pre>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:0 0 6px">重启后数据恢复（自动）</div>
+  <div style="color:#8b949e; font-size:11px; margin-bottom:10px">启动日志会显示：<code style="color:#3fb950; background:#21262d; padding:1px 5px; border-radius:3px">[STARTUP] Loaded N records from M JSONL file(s). Data range: ... → ...</code><br>
+  若未出现此行，手动检查 data/ 目录下是否有 .jsonl 文件。</div>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:0 0 6px">数据备份（重要！）</div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:10px 14px; font-size:11px; color:#e6edf3; margin:0 0 12px"># 打包所有 JSONL 文件（推荐每天执行）
+tar -czf skhynix_backup_$(date +%Y-%m-%d).tar.gz /home/user/webapp/data/
+
+# 仅查看今日数据条数
+wc -l /home/user/webapp/data/skhynix_$(date +%Y-%m-%d).jsonl
+
+# 查看最新记录
+tail -1 /home/user/webapp/data/skhynix_$(date +%Y-%m-%d).jsonl | python3 -m json.tool</pre>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:0 0 6px">全新环境恢复步骤</div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:10px 14px; font-size:11px; color:#e6edf3; margin:0">1. 将 server.py + static/index.html 复制到新机器 /home/user/webapp/
+2. 解压备份：tar -xzf skhynix_backup_YYYY-MM-DD.tar.gz -C /
+3. pip install flask flask-cors requests
+4. mkdir -p /home/user/webapp/logs
+5. python /home/user/webapp/server.py
+# ✓ 启动日志显示 [STARTUP] Loaded ... 即恢复成功</pre>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 11  已知问题 & 注意事项
+───────────────────────────────────────────── -->
+<div style="margin-bottom:8px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 11 &nbsp;已知问题 &amp; 注意事项
+  </div>
+  <div style="font-size:11.5px; line-height:2; color:#8b949e">
+    <div>⚠️ <b style="color:#e6edf3">停机期间数据永久缺失</b>：服务未运行时无法采集，重启后内存从 JSONL 恢复但停机段无法补回</div>
+    <div>⚠️ <b style="color:#e6edf3">nextFundingRate 空串</b>：OKX 有时返回 ""，代码已做 <code style="background:#21262d; padding:1px 5px; border-radius:3px; color:#79c0ff">or '0'</code> 兼容处理</div>
+    <div>⚠️ <b style="color:#e6edf3">Chart.js annotation 版本锁定</b>：必须用 annotation@3.0.1，不能升级到 4.x（API 不兼容）</div>
+    <div>⚠️ <b style="color:#e6edf3">H/L 标注需要数据窗口</b>：若结算节点前 60 分钟内数据不足 2 条，不显示 H/L 标注</div>
+    <div>⚠️ <b style="color:#e6edf3">内存上限 4320 条（72h）</b>：超出后自动截断旧数据，但 JSONL 文件不截断</div>
+    <div>✅ <b style="color:#e6edf3">重启已修复</b>：v2 起启动自动调用 load_jsonl_files_to_memory() 恢复历史</div>
+  </div>
+</div>
+
+  </div><!-- /inner -->
+</details>
+
 <!-- ── Header ── -->
 <div class="header">
   <div class="header-left">
