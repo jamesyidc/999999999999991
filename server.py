@@ -277,6 +277,11 @@ def index():
     return send_from_directory('static', 'index.html')
 
 
+@app.route('/favicon.ico')
+def favicon():
+    return '', 204
+
+
 @app.route('/api/latest')
 def get_latest():
     """获取最新数据"""
