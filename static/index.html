@@ -493,31 +493,79 @@ function buildAnnotations(data) {
     _addFRBox(pa, fa, boxState.start, data.length - 1, boxState.isPos, boxIdx++);
   }
 
-  // ── 3. Settlement hour vertical lines ─────────────────────
-  //  One thin vertical line per settlement event, NOT a wide box
-  let lastSettle = -99;
+  // ── 3. Settlement node vertical lines + pre-hour H/L marks ──
+  // Nodes: UTC 0,4,8,12,16,20. Mark vertical line at node,
+  // then find high/low price in the preceding 60 minutes and mark on price chart.
+  const SETTLE_HOURS = new Set([0, 4, 8, 12, 16, 20]);
+  let lastSettleIdx = -99;
+
   for (let i = 0; i < data.length; i++) {
-    if (data[i].is_settlement_hour && (i - lastSettle) > 3) {
-      lastSettle = i;
-      const key = `settle_${i}`;
-      const lineObj = {
-        type:'line',
-        xMin: i, xMax: i,
-        borderColor:'rgba(245,158,11,.65)',
-        borderWidth:1.5,
-        borderDash:[4,3],
-        label:{
-          content:'结算',
-          display: true,
-          position:'start',
-          color:'#f59e0b',
-          font:{ size:8 },
-          backgroundColor:'rgba(0,0,0,.5)',
-          padding:2
-        }
+    const d   = data[i];
+    const dt  = new Date(d.ts_ms);
+    const hUTC = dt.getUTCHours();
+    const mUTC = dt.getUTCMinutes();
+
+    // detect crossing into a settlement node (within first 2 minutes)
+    if (!SETTLE_HOURS.has(hUTC) || mUTC >= 2) continue;
+    if (i - lastSettleIdx < 3) continue;
+    lastSettleIdx = i;
+
+    const nodeHour = hUTC;           // e.g. 0,4,8,12,16,20
+    const prevHour = (nodeHour + 23) % 24;
+    const label    = `${String(nodeHour).padStart(2,'0')}:00结算`;
+
+    // vertical line on both charts
+    const lineObj = {
+      type:'line', xMin:i, xMax:i,
+      borderColor:'rgba(245,158,11,.75)',
+      borderWidth:2, borderDash:[5,3],
+      label:{ content:label, display:true, position:'start',
+              color:'#f59e0b', font:{size:8, weight:'bold'},
+              backgroundColor:'rgba(0,0,0,.55)', padding:3 }
+    };
+    pa[`settle_${i}`] = { ...lineObj };
+    fa[`settle_${i}`] = { ...lineObj };
+
+    // ── find preceding-hour data (prevHour:00 ~ nodeHour:00) ──
+    const windowMs = 60 * 60 * 1000;
+    const nodeTs   = d.ts_ms - mUTC * 60000;   // approx exact node time
+    const winStart = nodeTs - windowMs;
+
+    let hiPrice = -Infinity, hiIdx = -1;
+    let loPrice =  Infinity, loIdx = -1;
+
+    for (let j = i - 1; j >= 0; j--) {
+      if (data[j].ts_ms < winStart) break;
+      const p = data[j].last_price;
+      if (p == null || p <= 0) continue;
+      if (p > hiPrice) { hiPrice = p; hiIdx = j; }
+      if (p < loPrice) { loPrice = p; loIdx = j; }
+    }
+
+    // mark high on price chart
+    if (hiIdx >= 0 && hiIdx !== loIdx) {
+      pa[`hi_${i}`] = {
+        type:'point', xValue:hiIdx, yValue:hiPrice,
+        backgroundColor:'rgba(239,68,68,0.85)',
+        borderColor:'#ef4444', borderWidth:1.5, radius:5,
+        label:{ content:`H ${hiPrice.toFixed(1)}`,
+                display:true, position:'top',
+                color:'#fca5a5', font:{size:8},
+                backgroundColor:'rgba(0,0,0,.55)', padding:2 }
       };
-      pa[key] = { ...lineObj };
-      fa[key] = { ...lineObj };
+    }
+
+    // mark low on price chart
+    if (loIdx >= 0 && hiIdx !== loIdx) {
+      pa[`lo_${i}`] = {
+        type:'point', xValue:loIdx, yValue:loPrice,
+        backgroundColor:'rgba(59,130,246,0.85)',
+        borderColor:'#3b82f6', borderWidth:1.5, radius:5,
+        label:{ content:`L ${loPrice.toFixed(1)}`,
+                display:true, position:'bottom',
+                color:'#93c5fd', font:{size:8},
+                backgroundColor:'rgba(0,0,0,.55)', padding:2 }
+      };
     }
   }
 

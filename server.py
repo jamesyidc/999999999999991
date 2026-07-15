@@ -205,9 +205,9 @@ def classify_situation(records):
 
 
 def is_settlement_hour(ts_ms):
-    """判断是否在结算整点小时（OKX每8小时结算一次：00:00, 08:00, 16:00 UTC）"""
+    """判断是否在资金费率结算节点（0,4,8,12,16,20 UTC），节点后5分钟内"""
     dt = datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
-    return dt.hour in [0, 8, 16] and dt.minute < 10  # 结算前后10分钟内
+    return dt.hour in [0, 4, 8, 12, 16, 20] and dt.minute < 5
 
 
 def save_record(record):
