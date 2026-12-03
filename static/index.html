@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SK海力士 永续合约监控系统</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>海</text></svg>">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
 <style>
@@ -12,7 +13,7 @@
     --panel: #111827;
     --border: #1e293b;
     --text: #e2e8f0;
-    --muted: #94a3b8;
+    --muted: #64748b;
     --accent: #3b82f6;
     --green: #10b981;
     --red: #ef4444;
@@ -20,906 +21,1301 @@
     --purple: #8b5cf6;
     --orange: #f97316;
   }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { background: var(--bg); color: var(--text); font-family: 'SF Pro Display', -apple-system, sans-serif; min-height: 100vh; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; min-height:100vh; }
 
-  /* Header */
+  /* ── Header ── */
   .header {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-    border-bottom: 1px solid var(--border);
-    padding: 16px 24px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    position: sticky;
-    top: 0;
-    z-index: 100;
+    background:linear-gradient(135deg,#0f172a,#1e293b);
+    border-bottom:1px solid var(--border);
+    padding:14px 24px;
+    display:flex; align-items:center; justify-content:space-between;
+    position:sticky; top:0; z-index:100;
   }
-  .header-left { display: flex; align-items: center; gap: 12px; }
+  .header-left { display:flex; align-items:center; gap:12px; }
   .logo {
-    width: 40px; height: 40px; background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-    border-radius: 10px; display: flex; align-items: center; justify-content: center;
-    font-size: 18px; font-weight: bold;
+    width:38px; height:38px; background:linear-gradient(135deg,#3b82f6,#8b5cf6);
+    border-radius:10px; display:flex; align-items:center; justify-content:center;
+    font-size:17px; font-weight:900; flex-shrink:0;
   }
-  .title { font-size: 18px; font-weight: 700; }
-  .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .status-badge {
-    display: flex; align-items: center; gap: 6px;
-    background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3);
-    border-radius: 20px; padding: 4px 12px; font-size: 12px; color: var(--green);
+  .title { font-size:16px; font-weight:700; line-height:1.2; }
+  .subtitle { font-size:11px; color:var(--muted); margin-top:2px; }
+  .live-badge {
+    display:flex; align-items:center; gap:6px;
+    background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3);
+    border-radius:20px; padding:4px 12px; font-size:12px; color:var(--green);
   }
-  .status-dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; }
-  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .live-dot { width:6px; height:6px; background:var(--green); border-radius:50%; animation:blink 2s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
 
-  /* Stats Bar */
+  /* ── Stats Bar ── */
   .stats-bar {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 12px;
-    padding: 16px 24px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:10px; padding:14px 24px;
+    background:var(--panel); border-bottom:1px solid var(--border);
   }
-  .stat-item {
-    text-align: center;
-    padding: 10px 16px;
-    background: rgba(255,255,255,0.03);
-    border-radius: 10px;
-    border: 1px solid var(--border);
+  .stat-card {
+    text-align:center; padding:10px 14px;
+    background:rgba(255,255,255,0.025); border-radius:10px; border:1px solid var(--border);
   }
-  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-  .stat-value { font-size: 20px; font-weight: 700; margin-top: 4px; }
-  .stat-change { font-size: 11px; margin-top: 2px; }
+  .stat-label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .stat-val { font-size:20px; font-weight:800; margin-top:5px; }
+  .stat-sub { font-size:11px; color:var(--muted); margin-top:3px; }
 
-  /* Situation Panel */
-  .situation-panel {
-    margin: 16px 24px 0;
-    padding: 14px 20px;
-    border-radius: 12px;
-    border: 1px solid;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 14px;
-    font-weight: 600;
-    transition: all 0.3s;
+  /* ── Situation Banner ── */
+  .sit-banner {
+    margin:14px 24px 0;
+    padding:12px 18px; border-radius:12px; border:1px solid;
+    display:flex; align-items:center; gap:12px;
+    font-size:13px; font-weight:600; transition:all .3s;
   }
-  .situation-icon { font-size: 24px; }
-  .situation-text { flex: 1; }
-  .situation-sub { font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .sit-icon { font-size:22px; flex-shrink:0; }
+  .sit-main { flex:1; }
+  .sit-sub { font-size:11px; font-weight:400; color:var(--muted); margin-top:3px; }
 
-  /* Situation colors */
-  .sit-1 { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
-  .sit-1-alert { background: rgba(239,68,68,0.15); border-color: #ef4444; color: #ef4444; animation: alertPulse 1s infinite; }
-  .sit-2 { background: rgba(249,115,22,0.08); border-color: rgba(249,115,22,0.4); color: #fdba74; }
-  .sit-3 { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
-  .sit-4 { background: rgba(148,163,184,0.08); border-color: rgba(148,163,184,0.3); color: var(--muted); }
-  .sit-other { background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.3); color: #93c5fd; }
-  .sit-unknown { background: rgba(148,163,184,0.05); border-color: var(--border); color: var(--muted); }
-  @keyframes alertPulse { 0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,0.4)} 50%{box-shadow:0 0 20px 4px rgba(239,68,68,0.2)} }
+  .s-unknown  { background:rgba(100,116,139,.06); border-color:var(--border); color:var(--muted); }
+  .s-1        { background:rgba(239,68,68,.07); border-color:rgba(239,68,68,.35); color:#fca5a5; }
+  .s-1a       { background:rgba(239,68,68,.14); border-color:#ef4444; color:#ef4444; animation:alertGlow 1s infinite; }
+  .s-2        { background:rgba(249,115,22,.07); border-color:rgba(249,115,22,.35); color:#fdba74; }
+  .s-3        { background:rgba(16,185,129,.07); border-color:rgba(16,185,129,.35); color:#6ee7b7; }
+  .s-4        { background:rgba(148,163,184,.06); border-color:rgba(148,163,184,.25); color:var(--muted); }
+  .s-other    { background:rgba(59,130,246,.06); border-color:rgba(59,130,246,.25); color:#93c5fd; }
+  @keyframes alertGlow { 0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.4)} 50%{box-shadow:0 0 18px 3px rgba(239,68,68,.2)} }
 
-  /* Main content */
-  .main { padding: 16px 24px; display: flex; flex-direction: column; gap: 16px; }
+  /* ── Main ── */
+  .main { padding:14px 24px; display:flex; flex-direction:column; gap:14px; }
 
-  /* Chart Card */
-  .chart-card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    overflow: hidden;
+  /* ── Chart Card ── */
+  .chart-card { background:var(--panel); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+
+  .chart-toolbar {
+    padding:12px 16px 10px;
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    border-bottom:1px solid var(--border);
   }
-  .chart-header {
-    padding: 16px 20px 8px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 1px solid var(--border);
-  }
-  .chart-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  .chart-dot { width: 8px; height: 8px; border-radius: 50%; }
-  .chart-controls { display: flex; gap: 8px; align-items: center; }
-  .ctrl-btn {
-    padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border);
-    background: transparent; color: var(--muted); cursor: pointer; font-size: 11px;
-    transition: all 0.2s;
-  }
-  .ctrl-btn:hover, .ctrl-btn.active { background: var(--accent); border-color: var(--accent); color: white; }
-  .chart-body { padding: 12px 16px 16px; position: relative; }
-  .chart-canvas-wrap { height: 260px; }
+  .chart-ttl { font-size:13px; font-weight:600; display:flex; align-items:center; gap:7px; flex:1; min-width:120px; }
+  .cdot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
 
-  /* Slope card */
-  .slope-card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 16px 20px;
+  /* time range + date picker row */
+  .toolbar-right { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
+  .tbtn {
+    padding:4px 10px; border-radius:6px; border:1px solid var(--border);
+    background:transparent; color:var(--muted); cursor:pointer; font-size:11px;
+    transition:all .18s; white-space:nowrap;
   }
-  .slope-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-  .slope-title { font-size: 14px; font-weight: 600; }
-  .slope-current { font-size: 24px; font-weight: 800; }
-  .slope-bar-wrap { position: relative; height: 32px; background: rgba(255,255,255,0.05); border-radius: 16px; overflow: hidden; }
-  .slope-bar-track { position: absolute; top: 50%; left: 50%; width: 1px; height: 100%; background: rgba(255,255,255,0.2); transform: translateY(-50%); }
-  .slope-bar-fill { position: absolute; top: 0; height: 100%; border-radius: 16px; transition: all 0.5s ease; }
-  .slope-labels { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .tbtn:hover,.tbtn.active { background:var(--accent); border-color:var(--accent); color:#fff; }
 
-  /* Events log */
-  .events-card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    overflow: hidden;
+  /* Date picker in toolbar */
+  .date-picker-wrap { display:flex; align-items:center; gap:6px; }
+  .date-picker-label { font-size:11px; color:var(--muted); white-space:nowrap; }
+  .date-sel {
+    background:#1e293b; border:1px solid var(--border); border-radius:6px;
+    color:var(--text); font-size:11px; padding:3px 8px; cursor:pointer; outline:none;
+    height:26px;
   }
-  .events-header { padding: 14px 20px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 600; }
-  .events-list { max-height: 280px; overflow-y: auto; }
-  .event-item {
-    padding: 10px 20px;
-    border-bottom: 1px solid rgba(255,255,255,0.04);
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    font-size: 12px;
-    transition: background 0.15s;
+  .date-sel:focus { border-color:var(--accent); }
+  .live-btn {
+    padding:3px 10px; border-radius:6px; border:1px solid rgba(16,185,129,.4);
+    background:rgba(16,185,129,.08); color:var(--green); cursor:pointer; font-size:11px;
+    transition:all .18s; white-space:nowrap;
   }
-  .event-item:hover { background: rgba(255,255,255,0.03); }
-  .event-badge {
-    padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600;
-    white-space: nowrap; flex-shrink: 0; margin-top: 1px;
+  .live-btn:hover { background:var(--green); color:#fff; border-color:var(--green); }
+
+  .chart-body { padding:10px 14px 14px; }
+  .chart-wrap { height:260px; }
+
+  /* legend */
+  .chart-legend {
+    display:flex; flex-wrap:wrap; gap:12px;
+    padding:8px 16px; border-top:1px solid var(--border);
   }
-  .event-time { color: var(--muted); white-space: nowrap; flex-shrink: 0; }
-  .event-desc { flex: 1; line-height: 1.5; }
+  .leg-item { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); }
+  .leg-line { width:18px; height:2px; border-radius:1px; }
+  .leg-box { width:13px; height:13px; border-radius:3px; }
 
-  /* History Panel */
-  .history-panel {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 16px 20px;
+  /* ── Slope Card ── */
+  .slope-card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px 18px; }
+  .slope-hd { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .slope-title { font-size:13px; font-weight:600; }
+  .slope-val { font-size:24px; font-weight:800; }
+  .slope-track { position:relative; height:30px; background:rgba(255,255,255,.04); border-radius:15px; overflow:hidden; }
+  .slope-center { position:absolute; top:0; left:50%; width:1px; height:100%; background:rgba(255,255,255,.15); }
+  .slope-fill { position:absolute; top:0; height:100%; border-radius:15px; transition:all .5s ease; }
+  .slope-axis { display:flex; justify-content:space-between; margin-top:5px; font-size:10px; color:var(--muted); }
+
+  /* ── Events Card ── */
+  .events-card { background:var(--panel); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+  .events-hd { padding:12px 18px; border-bottom:1px solid var(--border); font-size:13px; font-weight:600; }
+  .events-body { max-height:280px; overflow-y:auto; }
+  .ev-item {
+    padding:9px 18px; border-bottom:1px solid rgba(255,255,255,.03);
+    display:flex; align-items:flex-start; gap:10px; font-size:12px; cursor:default;
   }
-  .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .history-title { font-size: 14px; font-weight: 600; }
-  .date-list { display: flex; flex-wrap: wrap; gap: 8px; }
-  .date-btn {
-    padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border);
-    background: transparent; color: var(--text); cursor: pointer; font-size: 12px;
-    transition: all 0.2s;
+  .ev-item:hover { background:rgba(255,255,255,.025); }
+  .ev-badge { padding:2px 8px; border-radius:10px; font-size:10px; font-weight:600; white-space:nowrap; flex-shrink:0; margin-top:1px; }
+  .ev-time { color:var(--muted); white-space:nowrap; flex-shrink:0; font-size:11px; margin-top:1px; }
+  .ev-desc { flex:1; line-height:1.5; color:#cbd5e1; }
+
+  /* ── Bottom History Panel (date list) ── */
+  .hist-panel { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px 18px; }
+  .hist-hd { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .hist-title { font-size:13px; font-weight:600; }
+  .date-pills { display:flex; flex-wrap:wrap; gap:7px; }
+  .dpill {
+    padding:4px 12px; border-radius:8px; border:1px solid var(--border);
+    background:transparent; color:var(--text); cursor:pointer; font-size:12px; transition:all .18s;
   }
-  .date-btn:hover, .date-btn.active { background: var(--accent); border-color: var(--accent); }
-  .date-btn.today { border-color: var(--green); color: var(--green); }
-  .date-btn.today:hover, .date-btn.today.active { background: var(--green); color: white; }
+  .dpill:hover,.dpill.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .dpill.today { border-color:var(--green); color:var(--green); }
+  .dpill.today:hover,.dpill.today.active { background:var(--green); border-color:var(--green); color:#fff; }
 
-  /* Legend */
-  .legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--border); }
-  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
-  .legend-color { width: 20px; height: 3px; border-radius: 2px; }
-  .legend-zone { width: 14px; height: 14px; border-radius: 3px; opacity: 0.6; }
+  /* ── Grid ── */
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media(max-width:860px){ .grid2{grid-template-columns:1fr;} }
 
-  /* Last update */
-  #lastUpdate { font-size: 11px; color: var(--muted); }
-
-  /* Loading */
-  .loading { text-align: center; padding: 40px; color: var(--muted); font-size: 14px; }
-  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 8px; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* Scrollbar */
-  ::-webkit-scrollbar { width: 4px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-
-  /* Grid layout */
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+  /* ── Misc ── */
+  #lastUpdate { font-size:11px; color:var(--muted); }
+  ::-webkit-scrollbar{ width:4px; } ::-webkit-scrollbar-track{background:transparent;} ::-webkit-scrollbar-thumb{background:#1e293b;border-radius:2px;}
 </style>
 </head>
 <body>
 
-<!-- Header -->
+<!-- ══════════════════════════════════════════════════════════════
+     系统文档手册 — 可折叠，用于备份恢复参考
+     ══════════════════════════════════════════════════════════════ -->
+<details id="sysDoc" style="
+  background:#0d1117; border:1px solid #30363d; border-radius:0;
+  font-family:'Cascadia Code','Fira Code','Consolas',monospace; font-size:12px; line-height:1.7;
+  color:#c9d1d9; position:relative; z-index:200;">
+
+  <summary style="
+    padding:10px 20px; cursor:pointer; user-select:none;
+    background:linear-gradient(90deg,#161b22,#0d1117);
+    border-bottom:1px solid #21262d; list-style:none;
+    display:flex; align-items:center; gap:10px; font-size:12px; color:#8b949e;">
+    <span style="font-size:15px">📋</span>
+    <span style="color:#58a6ff; font-weight:600; letter-spacing:.03em;">系统文档手册</span>
+    <span style="color:#30363d">|</span>
+    <span>依赖 · 业务逻辑 · API · 数据格式 · 恢复指南</span>
+    <span style="margin-left:auto; color:#6e7681; font-size:11px">点击展开 ▼</span>
+  </summary>
+
+  <div style="padding:20px 28px 24px; max-height:80vh; overflow-y:auto; background:#0d1117;">
+
+<!-- ─────────────────────────────────────────────
+  § 1  项目概览
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 1 &nbsp;项目概览
+  </div>
+  <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+    <tr><td style="color:#8b949e; padding:3px 0; width:140px">项目名称</td><td style="color:#e6edf3">SK海力士永续合约资金费率监控系统</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">监控标的</td><td style="color:#e6edf3">SKHYNIX-USDT-SWAP（OKX 永续合约）</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">采集频率</td><td style="color:#e6edf3">每 60 秒抓取一次，每次写入一条 JSONL 记录</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">前端刷新</td><td style="color:#e6edf3">每 15 秒 poll /api/latest；每 10 分钟刷新日期列表</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">运行端口</td><td style="color:#e6edf3">8080（Flask，0.0.0.0 绑定）</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">工作目录</td><td style="color:#e6edf3">/home/user/webapp/</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">数据目录</td><td style="color:#e6edf3">/home/user/webapp/data/skhynix_YYYY-MM-DD.jsonl</td></tr>
+    <tr><td style="color:#8b949e; padding:3px 0">日志文件</td><td style="color:#e6edf3">/home/user/webapp/logs/server.log</td></tr>
+  </table>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 2  文件结构
+───────────────────────────────────────────── -->
+  <div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 2 &nbsp;文件结构
+  </div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:12px 16px; overflow-x:auto; color:#e6edf3; font-size:11px; margin:0 0 8px">webapp/
+├── server.py                        # Flask 主服务 + 后台采集线程      15 KB
+├── ecosystem.config.js              # PM2 进程守护配置                  2.5 KB
+├── requirements.txt                 # Python 依赖锁定版本               0.4 KB
+├── .gitignore                       # Git 忽略规则（data/*.jsonl 不入库）0.7 KB
+├── static/
+│   └── index.html                   # 全部前端（CSS + JS 单文件）       66 KB
+├── data/
+│   └── skhynix_YYYY-MM-DD.jsonl    # 每日数据文件 ★ 最重要资产，不入库
+└── logs/
+    ├── server.log                   # Flask/采集线程日志
+    ├── pm2_out.log                  # PM2 stdout 日志
+    └── pm2_err.log                  # PM2 stderr 日志</pre>
+  <div style="color:#8b949e; font-size:11px">⚠️ data/ 目录的 .jsonl 文件已被 .gitignore 排除，需单独备份（tar 打包后存 AI Drive）</div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 3  Python 依赖
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 3 &nbsp;Python 依赖（requirements.txt）
+  </div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:12px 16px; overflow-x:auto; color:#e6edf3; font-size:11px; margin:0 0 10px"># 运行环境：Python 3.13.13
+flask==3.1.3        # Web 框架
+flask-cors==6.0.5   # 跨域支持
+requests==2.33.0    # HTTP 客户端，抓 OKX API</pre>
+  <div style="color:#8b949e; font-size:11px">
+    安装：<code style="background:#21262d; padding:1px 6px; border-radius:3px; color:#79c0ff">pip install -r requirements.txt</code>
+    &nbsp;|&nbsp; 标准库（无需安装）：json · os · time · threading · logging · datetime · timezone
+  </div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 4  前端依赖（CDN）
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 4 &nbsp;前端依赖（CDN，index.html head）
+  </div>
+  <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+    <thead>
+      <tr style="color:#8b949e; border-bottom:1px solid #21262d;">
+        <th style="text-align:left; padding:4px 8px 4px 0; font-weight:600">库</th>
+        <th style="text-align:left; padding:4px 8px; font-weight:600">版本</th>
+        <th style="text-align:left; padding:4px 0; font-weight:600">用途</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #161b22">
+        <td style="padding:4px 8px 4px 0; color:#79c0ff">chart.js</td>
+        <td style="padding:4px 8px; color:#e6edf3">4.4.0</td>
+        <td style="padding:4px 0; color:#8b949e">价格图 + 资金费率图渲染</td>
+      </tr>
+      <tr>
+        <td style="padding:4px 8px 4px 0; color:#79c0ff">chartjs-plugin-annotation</td>
+        <td style="padding:4px 8px; color:#e6edf3">3.0.1</td>
+        <td style="padding:4px 0; color:#8b949e">图表标注：阈值线、结算竖线、H/L 点</td>
+      </tr>
+    </tbody>
+  </table>
+  <div style="margin-top:8px; color:#8b949e; font-size:11px">⚠️ 升级 chart.js 需同步升级 annotation 插件，两者版本需匹配</div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 5  OKX API 接口
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 5 &nbsp;OKX Public API（无需 Key）
+  </div>
+  <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+    <thead>
+      <tr style="color:#8b949e; border-bottom:1px solid #21262d;">
+        <th style="text-align:left; padding:4px 8px 4px 0; font-weight:600">用途</th>
+        <th style="text-align:left; padding:4px 0; font-weight:600">Endpoint</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #161b22">
+        <td style="padding:4px 8px 4px 0; color:#8b949e">资金费率</td>
+        <td style="padding:4px 0; color:#79c0ff; word-break:break-all">GET /api/v5/public/funding-rate?instId=SKHYNIX-USDT-SWAP</td>
+      </tr>
+      <tr style="border-bottom:1px solid #161b22">
+        <td style="padding:4px 8px 4px 0; color:#8b949e">最新价格 / 24H行情</td>
+        <td style="padding:4px 0; color:#79c0ff; word-break:break-all">GET /api/v5/market/ticker?instId=SKHYNIX-USDT-SWAP</td>
+      </tr>
+      <tr>
+        <td style="padding:4px 8px 4px 0; color:#8b949e">标记价格</td>
+        <td style="padding:4px 0; color:#79c0ff; word-break:break-all">GET /api/v5/public/mark-price?instId=SKHYNIX-USDT-SWAP&amp;instType=SWAP</td>
+      </tr>
+    </tbody>
+  </table>
+  <div style="margin-top:8px; color:#8b949e; font-size:11px">返回字段：fundingRate（原始值，×100 转 %）· nextFundingRate · nextFundingTime(ms) · last · markPx · open24h · high24h · low24h · vol24h</div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 6  JSONL 数据格式（每行一条）
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 6 &nbsp;JSONL 数据格式（每行一条 JSON）
+  </div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:12px 16px; overflow-x:auto; color:#e6edf3; font-size:11px; margin:0">
+{
+  "timestamp":         "2026-07-15T08:23:28+00:00",  // ISO 8601 UTC
+  "ts_ms":             1752572608000,                 // Unix 毫秒时间戳（图表 X 轴依据）
+  "funding_rate":      -0.05647,                      // 已×100，单位 %
+  "next_funding_rate": -0.06120,                      // 预测下次费率 %
+  "next_funding_time": 1752576000000,                 // 下次结算时间 ms
+  "last_price":        1355.79,                       // 最新成交价 USDT
+  "mark_price":        1356.12,                       // 标记价格 USDT
+  "open_24h":          1410.00,
+  "high_24h":          1420.50,
+  "low_24h":           1340.00,
+  "vol_24h":           12345678.9,
+  "slope":             -0.2341,                       // 5分钟费率变化斜率，归一化[-1,1]
+  "is_high_funding":   false,                         // |fr|>0.4% 标志
+  "is_settlement_hour":false,                         // 结算节点后5分钟内标志
+  "situation":         "situation4",                  // 市场情况分类 key
+  "situation_desc":    "费率极低，股价无序波动",         // 人读描述
+  "error":             null                           // 采集错误信息（正常为 null）
+}</pre>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 7  本地 REST API 接口
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 7 &nbsp;本地 REST API（Flask，端口 8080）
+  </div>
+  <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+    <thead>
+      <tr style="color:#8b949e; border-bottom:1px solid #21262d;">
+        <th style="text-align:left; padding:4px 8px 4px 0; font-weight:600; width:210px">路由</th>
+        <th style="text-align:left; padding:4px 0; font-weight:600">说明</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /</td><td style="padding:4px 0; color:#8b949e">返回 static/index.html</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/latest</td><td style="padding:4px 0; color:#8b949e">最新一条记录 JSON，前端 15s 轮询</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/history?limit=N</td><td style="padding:4px 0; color:#8b949e">最近 N 条（默认1440=24h，最大4320=72h），来自内存</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/history/YYYY-MM-DD</td><td style="padding:4px 0; color:#8b949e">从 data/ 目录读取指定日期全量 JSONL</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/dates</td><td style="padding:4px 0; color:#8b949e">返回所有已有 JSONL 文件的日期列表</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/stats</td><td style="padding:4px 0; color:#8b949e">统计摘要（内存数据的 max/min/avg）</td></tr>
+      <tr><td style="padding:4px 8px 4px 0; color:#79c0ff">GET /api/trigger</td><td style="padding:4px 0; color:#8b949e">手动触发一次采集（调试用）</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 8  核心业务逻辑
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 8 &nbsp;核心业务逻辑
+  </div>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:10px 0 5px">8-1 &nbsp;市场情况分类（server.py classify_situation）</div>
+  <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:10px">
+    <thead><tr style="color:#8b949e; border-bottom:1px solid #21262d;"><th style="text-align:left; padding:3px 8px 3px 0; font-weight:600">Key</th><th style="text-align:left; padding:3px 8px; font-weight:600">触发条件</th><th style="text-align:left; padding:3px 0; font-weight:600">含义</th></tr></thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#f85149">situation1_alert</td><td style="padding:3px 8px; color:#8b949e">价格↑ + 费率↑ + |fr|&gt;0.4%</td><td style="padding:3px 0; color:#e6edf3">⚠️ 诱多警告（高危）</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#ffa657">situation1</td><td style="padding:3px 8px; color:#8b949e">价格↑ + 费率↑</td><td style="padding:3px 0; color:#e6edf3">疑似诱多</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#f0883e">situation2</td><td style="padding:3px 8px; color:#8b949e">价格↓ + 费率↑</td><td style="padding:3px 0; color:#e6edf3">加速下跌，注意4H末1H低点</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#3fb950">situation3</td><td style="padding:3px 8px; color:#8b949e">价格↑ + 费率↓</td><td style="padding:3px 0; color:#e6edf3">真实上涨信号</td></tr>
+      <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">situation4</td><td style="padding:3px 8px; color:#8b949e">|fr| &lt; 0.05%</td><td style="padding:3px 0; color:#e6edf3">费率极低，无序波动</td></tr>
+      <tr><td style="padding:3px 8px 3px 0; color:#8b949e">situation_other</td><td style="padding:3px 8px; color:#8b949e">价格↓ + 费率↓</td><td style="padding:3px 0; color:#e6edf3">双跌</td></tr>
+    </tbody>
+  </table>
+  <div style="color:#8b949e; font-size:11px; margin-bottom:10px">比较窗口：当前记录 vs 6条前记录（约6分钟前）</div>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:10px 0 5px">8-2 &nbsp;斜率计算（calculate_slope）</div>
+  <div style="color:#8b949e; font-size:11px; margin-bottom:10px">取最近 5 条记录做线性回归，斜率归一化到 [-1, 1]。参考值：每分钟变化 0.01% 对应斜率 1.0。</div>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:10px 0 5px">8-3 &nbsp;图表着色逻辑（buildAnnotations，index.html）</div>
+  <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:6px">
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e; width:160px">红色背景区间</td><td style="padding:3px 0; color:#e6edf3">funding_rate &gt; +0.4%</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">紫色背景区间</td><td style="padding:3px 0; color:#e6edf3">funding_rate &lt; -0.4%</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">红虚线</td><td style="padding:3px 0; color:#e6edf3">±0.4% 阈值线（FR 图固定）</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">黄色虚线竖线</td><td style="padding:3px 0; color:#e6edf3">UTC 0/4/8/12/16/20 结算节点整点</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#f97316">橙色虚线竖线</td><td style="padding:3px 0; color:#e6edf3">结算前1H预警线（UTC 23/3/7/11/15/19 整点），提示进入最后1小时</td></tr>
+    <tr style="border-bottom:1px solid #161b22"><td style="padding:3px 8px 3px 0; color:#8b949e">红点 H</td><td style="padding:3px 0; color:#e6edf3">结算节点前 60 分钟内最高价</td></tr>
+    <tr><td style="padding:3px 8px 3px 0; color:#8b949e">蓝点 L</td><td style="padding:3px 0; color:#e6edf3">结算节点前 60 分钟内最低价</td></tr>
+  </table>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:10px 0 5px">8-4 &nbsp;结算节点识别（is_settlement_hour / buildAnnotations）</div>
+  <div style="color:#8b949e; font-size:11px">结算整点：UTC 0:00 / 4:00 / 8:00 / 12:00 / 16:00 / 20:00（每 4 小时一次，共 6 次/天）。<br>
+  server.py 标记：节点时刻后 5 分钟内（minute &lt; 5）。<br>
+  前端识别：UTC hour ∈ {0,4,8,12,16,20} 且 minute &lt; 2，防重复：距上一个结算索引 ≥ 3 条。</div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 9  内存 & 数据持久化机制
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 9 &nbsp;内存 &amp; 数据持久化机制
+  </div>
+  <div style="color:#8b949e; font-size:11.5px; line-height:1.9">
+    <div>• <code style="color:#79c0ff; background:#21262d; padding:1px 5px; border-radius:3px">memory_data = []</code> 全局列表，最多保留 <b style="color:#e6edf3">4320 条</b>（约 72 小时）</div>
+    <div>• 每次采集：先写 <b style="color:#e6edf3">JSONL 磁盘</b>（append），再写内存 —— 磁盘是主存储</div>
+    <div>• 服务启动时调用 <code style="color:#79c0ff; background:#21262d; padding:1px 5px; border-radius:3px">load_jsonl_files_to_memory()</code>，读取最近 7 天 JSONL 自动恢复内存</div>
+    <div>• 数据文件按日期分割：data/skhynix_<b style="color:#e6edf3">YYYY-MM-DD</b>.jsonl，每天一个文件</div>
+    <div>• JSONL 文件永远不删除，是最重要的资产 ★</div>
+  </div>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 10  启动 & 恢复指南
+───────────────────────────────────────────── -->
+<div style="margin-bottom:22px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 10 &nbsp;启动 &amp; 故障恢复指南
+  </div>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:0 0 6px">方式 A — PM2 守护进程（推荐，自动重启）</div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:10px 14px; font-size:11px; color:#e6edf3; margin:0 0 12px">cd /home/user/webapp
+pip install -r requirements.txt             # 安装Python依赖
+mkdir -p data logs
+
+# 启动（使用 ecosystem.config.js）
+pm2 start ecosystem.config.js              # 启动后台守护
+pm2 save                                   # 保存进程列表（重启系统后恢复）
+pm2 status                                 # 查看运行状态
+
+# 日常管理
+pm2 restart skhynix-monitor               # 重启
+pm2 logs    skhynix-monitor --nostream    # 查看日志
+pm2 stop    skhynix-monitor               # 停止</pre>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:0 0 6px">方式 B — 直接运行（调试用）</div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:10px 14px; font-size:11px; color:#e6edf3; margin:0 0 12px">cd /home/user/webapp
+python server.py                            # 前台（Ctrl+C 停止）
+# 或后台：nohup python server.py &gt;&gt; logs/server.log 2&gt;&amp;1 &amp;</pre>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:0 0 6px">重启后数据恢复（自动）</div>
+  <div style="color:#8b949e; font-size:11px; margin-bottom:10px">启动日志会显示：<code style="color:#3fb950; background:#21262d; padding:1px 5px; border-radius:3px">[STARTUP] Loaded N records from M JSONL file(s). Data range: ... → ...</code><br>
+  若未出现此行，手动检查 data/ 目录下是否有 .jsonl 文件。</div>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:0 0 6px">数据备份（重要！）</div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:10px 14px; font-size:11px; color:#e6edf3; margin:0 0 12px"># 打包所有 JSONL 文件（推荐每天执行）
+tar -czf skhynix_backup_$(date +%Y-%m-%d).tar.gz /home/user/webapp/data/
+
+# 仅查看今日数据条数
+wc -l /home/user/webapp/data/skhynix_$(date +%Y-%m-%d).jsonl
+
+# 查看最新记录
+tail -1 /home/user/webapp/data/skhynix_$(date +%Y-%m-%d).jsonl | python3 -m json.tool</pre>
+
+  <div style="color:#58a6ff; font-size:11.5px; font-weight:600; margin:0 0 6px">全新环境恢复步骤</div>
+  <pre style="background:#161b22; border:1px solid #21262d; border-radius:6px; padding:10px 14px; font-size:11px; color:#e6edf3; margin:0">1. 将 server.py + static/index.html 复制到新机器 /home/user/webapp/
+2. 解压备份：tar -xzf skhynix_backup_YYYY-MM-DD.tar.gz -C /
+3. pip install flask flask-cors requests
+4. mkdir -p /home/user/webapp/logs
+5. python /home/user/webapp/server.py
+# ✓ 启动日志显示 [STARTUP] Loaded ... 即恢复成功</pre>
+</div>
+
+<!-- ─────────────────────────────────────────────
+  § 11  已知问题 & 注意事项
+───────────────────────────────────────────── -->
+<div style="margin-bottom:8px">
+  <div style="color:#f0f6fc; font-size:13px; font-weight:700; border-bottom:1px solid #21262d; padding-bottom:6px; margin-bottom:12px;">
+    § 11 &nbsp;已知问题 &amp; 注意事项
+  </div>
+  <div style="font-size:11.5px; line-height:2; color:#8b949e">
+    <div>⚠️ <b style="color:#e6edf3">停机期间数据永久缺失</b>：服务未运行时无法采集，重启后内存从 JSONL 恢复但停机段无法补回</div>
+    <div>⚠️ <b style="color:#e6edf3">nextFundingRate 空串</b>：OKX 有时返回 ""，代码已做 <code style="background:#21262d; padding:1px 5px; border-radius:3px; color:#79c0ff">or '0'</code> 兼容处理</div>
+    <div>⚠️ <b style="color:#e6edf3">Chart.js annotation 版本锁定</b>：必须用 annotation@3.0.1，不能升级到 4.x（API 不兼容）</div>
+    <div>⚠️ <b style="color:#e6edf3">H/L 标注需要数据窗口</b>：若结算节点前 60 分钟内数据不足 2 条，不显示 H/L 标注</div>
+    <div>⚠️ <b style="color:#e6edf3">内存上限 4320 条（72h）</b>：超出后自动截断旧数据，但 JSONL 文件不截断</div>
+    <div>✅ <b style="color:#e6edf3">重启已修复</b>：v2 起启动自动调用 load_jsonl_files_to_memory() 恢复历史</div>
+  </div>
+</div>
+
+  </div><!-- /inner -->
+</details>
+
+<!-- ── Header ── -->
 <div class="header">
   <div class="header-left">
     <div class="logo">海</div>
     <div>
       <div class="title">SK海力士 · 永续合约监控</div>
-      <div class="subtitle">SKHYNIX-USDT-SWAP | OKX · 资金费率 & 价格实时分析</div>
+      <div class="subtitle">SKHYNIX-USDT-SWAP · OKX · 资金费率 &amp; 价格实时分析</div>
     </div>
   </div>
-  <div style="display:flex;align-items:center;gap:12px;">
+  <div style="display:flex;align-items:center;gap:12px">
     <div id="lastUpdate">--</div>
-    <div class="status-badge">
-      <div class="status-dot"></div>
-      <span id="statusText">连接中...</span>
-    </div>
+    <div class="live-badge"><div class="live-dot"></div><span id="statusText">连接中…</span></div>
   </div>
 </div>
 
-<!-- Stats Bar -->
+<!-- ── Stats Bar ── -->
 <div class="stats-bar">
-  <div class="stat-item">
+  <div class="stat-card">
     <div class="stat-label">当前价格</div>
-    <div class="stat-value" id="statPrice" style="color:var(--accent)">--</div>
-    <div class="stat-change" id="statPriceChange">--</div>
+    <div class="stat-val" id="statPrice" style="color:var(--accent)">--</div>
+    <div class="stat-sub" id="statPriceChg">--</div>
   </div>
-  <div class="stat-item">
+  <div class="stat-card">
     <div class="stat-label">资金费率</div>
-    <div class="stat-value" id="statFR">--</div>
-    <div class="stat-change" id="statFRNext">预测: --</div>
+    <div class="stat-val" id="statFR">--</div>
+    <div class="stat-sub" id="statFRNext">预测: --</div>
   </div>
-  <div class="stat-item">
+  <div class="stat-card">
     <div class="stat-label">费率斜率</div>
-    <div class="stat-value" id="statSlope">--</div>
-    <div class="stat-change" id="statSlopeTrend">--</div>
+    <div class="stat-val" id="statSlope">--</div>
+    <div class="stat-sub" id="statSlopeTrend">--</div>
   </div>
-  <div class="stat-item">
+  <div class="stat-card">
     <div class="stat-label">下次结算</div>
-    <div class="stat-value" id="statNextFund" style="font-size:14px;margin-top:8px;">--</div>
-    <div class="stat-change" id="statNextCountdown">--</div>
+    <div class="stat-val" id="statNextFund" style="font-size:14px;padding-top:4px">--</div>
+    <div class="stat-sub" id="statNextCd">--</div>
   </div>
-  <div class="stat-item">
+  <div class="stat-card">
     <div class="stat-label">数据点</div>
-    <div class="stat-value" id="statCount" style="color:var(--purple)">--</div>
-    <div class="stat-change" id="statTimeRange">--</div>
+    <div class="stat-val" id="statCount" style="color:var(--purple)">--</div>
+    <div class="stat-sub" id="statRange">--</div>
   </div>
 </div>
 
-<!-- Situation Panel -->
-<div class="situation-panel sit-unknown" id="situationPanel">
-  <div class="situation-icon" id="sitIcon">🔄</div>
-  <div class="situation-text">
-    <div id="sitTitle">加载中...</div>
-    <div class="situation-sub" id="sitDesc">正在获取市场数据</div>
+<!-- ── Situation Banner ── -->
+<div class="sit-banner s-unknown" id="sitBanner">
+  <div class="sit-icon" id="sitIcon">🔄</div>
+  <div class="sit-main">
+    <div id="sitTitle">加载中…</div>
+    <div class="sit-sub" id="sitDesc">正在获取市场数据</div>
   </div>
 </div>
 
-<!-- Main Content -->
+<!-- ── Main ── -->
 <div class="main">
 
   <!-- Price Chart -->
-  <div class="chart-card">
-    <div class="chart-header">
-      <div class="chart-title">
-        <div class="chart-dot" style="background:var(--accent)"></div>
-        价格走势
-      </div>
-      <div class="chart-controls">
-        <button class="ctrl-btn" onclick="setTimeRange(60)">1H</button>
-        <button class="ctrl-btn active" onclick="setTimeRange(240)">4H</button>
-        <button class="ctrl-btn" onclick="setTimeRange(480)">8H</button>
-        <button class="ctrl-btn" onclick="setTimeRange(1440)">24H</button>
-        <button class="ctrl-btn" onclick="setTimeRange(99999)">全部</button>
+  <div class="chart-card" id="priceCard">
+    <div class="chart-toolbar">
+      <div class="chart-ttl"><div class="cdot" style="background:var(--accent)"></div>价格走势</div>
+      <div class="toolbar-right">
+        <!-- time range buttons -->
+        <div style="display:flex;gap:5px">
+          <button class="tbtn" data-chart="price" onclick="setRange(60,this)">1H</button>
+          <button class="tbtn active" data-chart="price" onclick="setRange(240,this)">4H</button>
+          <button class="tbtn" data-chart="price" onclick="setRange(480,this)">8H</button>
+          <button class="tbtn" data-chart="price" onclick="setRange(1440,this)">24H</button>
+          <button class="tbtn" data-chart="price" onclick="setRange(99999,this)">全部</button>
+        </div>
+        <!-- date picker -->
+        <div class="date-picker-wrap">
+          <span class="date-picker-label">📅 日期:</span>
+          <select class="date-sel" id="priceDateSel" onchange="onDatePick('price',this.value)">
+            <option value="">实时</option>
+          </select>
+        </div>
+        <button class="live-btn" onclick="goLive('price')">← 实时</button>
       </div>
     </div>
-    <div class="chart-body">
-      <div class="chart-canvas-wrap">
-        <canvas id="priceChart"></canvas>
-      </div>
-    </div>
-    <div class="legend">
-      <div class="legend-item"><div class="legend-color" style="background:var(--accent)"></div>价格</div>
-      <div class="legend-item"><div class="legend-zone" style="background:rgba(239,68,68,0.3)"></div>费率超0.4%区段</div>
-      <div class="legend-item"><div class="legend-zone" style="background:rgba(245,158,11,0.4);border:1px solid var(--yellow)"></div>结算整点</div>
+    <div class="chart-body"><div class="chart-wrap"><canvas id="priceChart"></canvas></div></div>
+    <div class="chart-legend">
+      <div class="leg-item"><div class="leg-line" style="background:var(--accent)"></div>价格</div>
+      <div class="leg-item"><div class="leg-box" style="background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5)"></div>费率 &gt;+0.4% 区段</div>
+      <div class="leg-item"><div class="leg-box" style="background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.5)"></div>费率 &lt;-0.4% 区段</div>
+      <div class="leg-item"><div class="leg-line" style="background:var(--yellow);height:2px;border-top:2px dashed var(--yellow)"></div>结算整点</div>
+      <div class="leg-item"><div class="leg-line" style="background:var(--orange);height:2px;border-top:2px dashed var(--orange)"></div>结算前1H预警</div>
     </div>
   </div>
 
   <!-- Funding Rate Chart -->
-  <div class="chart-card">
-    <div class="chart-header">
-      <div class="chart-title">
-        <div class="chart-dot" style="background:var(--green)"></div>
-        资金费率 (%)
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);">
-        <span>阈值线：</span>
-        <span style="color:var(--red)">±0.4%</span>
-        <span style="color:var(--muted)">|</span>
-        <span style="color:var(--yellow)">结算点</span>
+  <div class="chart-card" id="frCard">
+    <div class="chart-toolbar">
+      <div class="chart-ttl"><div class="cdot" style="background:var(--green)"></div>资金费率 (%)</div>
+      <div class="toolbar-right">
+        <div style="display:flex;gap:5px">
+          <button class="tbtn" data-chart="fr" onclick="setRange(60,this)">1H</button>
+          <button class="tbtn active" data-chart="fr" onclick="setRange(240,this)">4H</button>
+          <button class="tbtn" data-chart="fr" onclick="setRange(480,this)">8H</button>
+          <button class="tbtn" data-chart="fr" onclick="setRange(1440,this)">24H</button>
+          <button class="tbtn" data-chart="fr" onclick="setRange(99999,this)">全部</button>
+        </div>
+        <div class="date-picker-wrap">
+          <span class="date-picker-label">📅 日期:</span>
+          <select class="date-sel" id="frDateSel" onchange="onDatePick('fr',this.value)">
+            <option value="">实时</option>
+          </select>
+        </div>
+        <button class="live-btn" onclick="goLive('fr')">← 实时</button>
       </div>
     </div>
-    <div class="chart-body">
-      <div class="chart-canvas-wrap">
-        <canvas id="frChart"></canvas>
-      </div>
-    </div>
-    <div class="legend">
-      <div class="legend-item"><div class="legend-color" style="background:var(--green)"></div>资金费率</div>
-      <div class="legend-item"><div class="legend-color" style="background:rgba(139,92,246,0.7);height:1px;border-top:2px dashed var(--purple)"></div>斜率</div>
-      <div class="legend-item"><div class="legend-zone" style="background:rgba(239,68,68,0.2)"></div>危险区(&gt;0.4%)</div>
+    <div class="chart-body"><div class="chart-wrap"><canvas id="frChart"></canvas></div></div>
+    <div class="chart-legend">
+      <div class="leg-item"><div class="leg-line" style="background:var(--green)"></div>资金费率</div>
+      <div class="leg-item"><div class="leg-line" style="background:rgba(139,92,246,0.8);border-top:2px dashed #8b5cf6;height:0"></div>斜率(右轴)</div>
+      <div class="leg-item"><div class="leg-line" style="background:var(--red);border-top:2px dashed var(--red);height:0"></div>±0.4% 阈值线</div>
+      <div class="leg-item"><div class="leg-line" style="background:var(--yellow);border-top:2px dashed var(--yellow);height:0"></div>结算整点</div>
+      <div class="leg-item"><div class="leg-line" style="background:var(--orange);border-top:2px dashed var(--orange);height:0"></div>结算前1H预警</div>
     </div>
   </div>
 
   <!-- Slope + Events -->
-  <div class="grid-2">
-    <!-- Slope -->
+  <div class="grid2">
     <div class="slope-card">
-      <div class="slope-header">
+      <div class="slope-hd">
         <div class="slope-title">📐 费率变化斜率（每5分钟）</div>
-        <div class="slope-current" id="slopeValue">--</div>
+        <div class="slope-val" id="slopeVal">--</div>
       </div>
-      <div class="slope-bar-wrap">
-        <div class="slope-bar-track"></div>
-        <div class="slope-bar-fill" id="slopeBar" style="width:0%;left:50%;background:var(--green)"></div>
+      <div class="slope-track">
+        <div class="slope-center"></div>
+        <div class="slope-fill" id="slopeFill" style="width:0;left:50%;background:var(--green)"></div>
       </div>
-      <div class="slope-labels">
-        <span>-1.0 (快速下降)</span>
-        <span>0 (稳定)</span>
-        <span>1.0 (快速上升)</span>
-      </div>
-      <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div style="text-align:center;padding:10px;background:rgba(16,185,129,0.08);border-radius:10px;border:1px solid rgba(16,185,129,0.2);">
-          <div style="font-size:11px;color:var(--muted);">费率 24H高</div>
-          <div style="font-size:16px;font-weight:700;color:var(--green);margin-top:4px;" id="frHigh24">--</div>
+      <div class="slope-axis"><span>-1 快速下降</span><span>0 稳定</span><span>+1 快速上升</span></div>
+      <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div style="text-align:center;padding:9px;background:rgba(16,185,129,.07);border-radius:9px;border:1px solid rgba(16,185,129,.2)">
+          <div style="font-size:10px;color:var(--muted)">费率 24H高</div>
+          <div style="font-size:16px;font-weight:700;color:var(--green);margin-top:4px" id="frHigh24">--</div>
         </div>
-        <div style="text-align:center;padding:10px;background:rgba(239,68,68,0.08);border-radius:10px;border:1px solid rgba(239,68,68,0.2);">
-          <div style="font-size:11px;color:var(--muted);">费率 24H低</div>
-          <div style="font-size:16px;font-weight:700;color:var(--red);margin-top:4px;" id="frLow24">--</div>
+        <div style="text-align:center;padding:9px;background:rgba(239,68,68,.07);border-radius:9px;border:1px solid rgba(239,68,68,.2)">
+          <div style="font-size:10px;color:var(--muted)">费率 24H低</div>
+          <div style="font-size:16px;font-weight:700;color:var(--red);margin-top:4px" id="frLow24">--</div>
         </div>
       </div>
-      <div style="margin-top:10px;padding:10px;background:rgba(59,130,246,0.08);border-radius:10px;border:1px solid rgba(59,130,246,0.2);">
-        <div style="font-size:11px;color:var(--muted);">斜率说明</div>
-        <div style="font-size:12px;margin-top:6px;line-height:1.6;color:var(--text);">
-          🟢 0→1: 费率正在上升（每5分钟计算）<br>
-          🔴 0→-1: 费率正在下降<br>
-          ⚪ ~0: 费率基本稳定
+      <div style="margin-top:9px;padding:10px;background:rgba(59,130,246,.06);border-radius:9px;border:1px solid rgba(59,130,246,.18)">
+        <div style="font-size:10px;color:var(--muted);margin-bottom:5px">斜率说明</div>
+        <div style="font-size:11px;line-height:1.7;color:#cbd5e1">
+          🟢 0 → +1：费率上升中（每5分钟采样计算）<br>
+          🔴 0 → -1：费率下降中<br>
+          ⚪ ≈ 0：费率基本稳定
         </div>
       </div>
     </div>
 
-    <!-- Events -->
     <div class="events-card">
-      <div class="events-header">📋 事件记录</div>
-      <div class="events-list" id="eventsList">
-        <div class="loading"><span class="spinner"></span>加载中...</div>
+      <div class="events-hd">📋 事件记录</div>
+      <div class="events-body" id="eventsList">
+        <div style="padding:30px;text-align:center;color:var(--muted);font-size:12px">加载中…</div>
       </div>
     </div>
   </div>
 
-  <!-- History -->
-  <div class="history-panel">
-    <div class="history-header">
-      <div class="history-title">📅 历史数据</div>
-      <button class="ctrl-btn" onclick="loadLiveData()" style="color:var(--green);border-color:var(--green);">← 返回实时</button>
+  <!-- History panel (bottom date list) -->
+  <div class="hist-panel">
+    <div class="hist-hd">
+      <div class="hist-title">📅 历史数据文件</div>
+      <button class="live-btn" onclick="goLive('both')">← 全部返回实时</button>
     </div>
-    <div class="date-list" id="dateList">
-      <span style="color:var(--muted);font-size:12px;">加载日期列表...</span>
+    <div class="date-pills" id="dateList">
+      <span style="color:var(--muted);font-size:12px">加载中…</span>
     </div>
   </div>
 
-</div>
+</div><!-- /main -->
 
 <script>
-// ==================== State ====================
-let allData = [];
-let displayData = [];
-let timeRangeMinutes = 240;
-let priceChart = null;
-let frChart = null;
-let updateTimer = null;
-let isLive = true;
-let events = [];
+// ════════════════════════════════════════════════
+//  State
+// ════════════════════════════════════════════════
+let allData      = [];   // live or history data
+let priceData    = [];   // separate snapshot for price chart (may differ if date diverges)
+let frData       = [];   // separate snapshot for FR chart
 
-// ==================== Chart Setup ====================
+let priceRange   = 240;  // minutes
+let frRange      = 240;
+
+let priceDateMode = 'live';  // 'live' or 'YYYY-MM-DD'
+let frDateMode    = 'live';
+
+let priceChartObj = null;
+let frChartObj    = null;
+let events        = [];
+let availDates    = [];
+
+// ════════════════════════════════════════════════
+//  Chart Creation
+// ════════════════════════════════════════════════
 function createCharts() {
-  const commonOptions = {
+  const base = {
     responsive: true,
     maintainAspectRatio: false,
-    animation: { duration: 300 },
-    interaction: { mode: 'index', intersect: false },
+    animation: { duration: 250 },
+    interaction: { mode:'index', intersect:false },
     plugins: {
-      legend: { display: false },
+      legend: { display:false },
       tooltip: {
-        backgroundColor: 'rgba(15,23,42,0.95)',
-        borderColor: 'rgba(255,255,255,0.1)',
-        borderWidth: 1,
-        titleColor: '#94a3b8',
-        bodyColor: '#e2e8f0',
-        padding: 10,
-        callbacks: {}
-      }
+        backgroundColor:'rgba(10,14,26,.95)',
+        borderColor:'rgba(255,255,255,.08)',
+        borderWidth:1,
+        titleColor:'#94a3b8',
+        bodyColor:'#e2e8f0',
+        padding:10
+      },
+      annotation: { annotations:{} }
     },
     scales: {
-      x: {
-        grid: { color: 'rgba(255,255,255,0.04)' },
-        ticks: { color: '#64748b', maxTicksLimit: 10, font: { size: 10 } }
-      },
-      y: {
-        grid: { color: 'rgba(255,255,255,0.04)' },
-        ticks: { color: '#64748b', font: { size: 10 } }
-      }
+      x: { grid:{ color:'rgba(255,255,255,.03)' }, ticks:{ color:'#475569', maxTicksLimit:12, font:{size:10} } },
+      y: { grid:{ color:'rgba(255,255,255,.03)' }, ticks:{ color:'#475569', font:{size:10} } }
     }
   };
 
-  // Price Chart
-  priceChart = new Chart(document.getElementById('priceChart').getContext('2d'), {
-    type: 'line',
-    data: { labels: [], datasets: [
-      {
-        label: '价格',
-        data: [],
-        borderColor: '#3b82f6',
-        backgroundColor: 'rgba(59,130,246,0.05)',
-        borderWidth: 2,
-        pointRadius: 0,
-        pointHoverRadius: 4,
-        fill: true,
-        tension: 0.3
-      }
-    ]},
-    options: {
-      ...commonOptions,
-      plugins: {
-        ...commonOptions.plugins,
-        annotation: { annotations: {} }
-      },
-      scales: {
-        ...commonOptions.scales,
-        y: { ...commonOptions.scales.y, title: { display: true, text: 'USDT', color: '#64748b', font: { size: 10 } } }
-      }
-    }
+  priceChartObj = new Chart(document.getElementById('priceChart'), {
+    type:'line',
+    data:{ labels:[], datasets:[{
+      label:'价格', data:[],
+      borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,.06)',
+      borderWidth:2, pointRadius:0, pointHoverRadius:4, fill:true, tension:.3
+    }]},
+    options: JSON.parse(JSON.stringify(base))
   });
 
-  // Funding Rate Chart
-  frChart = new Chart(document.getElementById('frChart').getContext('2d'), {
-    type: 'line',
-    data: { labels: [], datasets: [
+  frChartObj = new Chart(document.getElementById('frChart'), {
+    type:'line',
+    data:{ labels:[], datasets:[
       {
-        label: '资金费率(%)',
-        data: [],
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16,185,129,0.05)',
-        borderWidth: 2,
-        pointRadius: 0,
-        pointHoverRadius: 4,
-        fill: true,
-        tension: 0.3,
-        yAxisID: 'y'
+        label:'资金费率', data:[],
+        borderColor:'#10b981', backgroundColor:'rgba(16,185,129,.05)',
+        borderWidth:2, pointRadius:0, pointHoverRadius:4,
+        fill:true, tension:.3, yAxisID:'y'
       },
       {
-        label: '斜率',
-        data: [],
-        borderColor: 'rgba(139,92,246,0.7)',
-        borderWidth: 1.5,
-        borderDash: [4, 4],
-        pointRadius: 0,
-        fill: false,
-        tension: 0.3,
-        yAxisID: 'y2'
+        label:'斜率', data:[],
+        borderColor:'rgba(139,92,246,.7)', borderDash:[4,4],
+        borderWidth:1.5, pointRadius:0, fill:false, tension:.3, yAxisID:'y2'
       }
     ]},
     options: {
-      ...commonOptions,
-      plugins: {
-        ...commonOptions.plugins,
-        annotation: { annotations: {} }
-      },
+      ...JSON.parse(JSON.stringify(base)),
       scales: {
-        ...commonOptions.scales,
-        y: {
-          ...commonOptions.scales.y,
-          title: { display: true, text: '费率(%)', color: '#64748b', font: { size: 10 } }
-        },
+        x: { grid:{ color:'rgba(255,255,255,.03)' }, ticks:{ color:'#475569', maxTicksLimit:12, font:{size:10} } },
+        y: { grid:{ color:'rgba(255,255,255,.03)' }, ticks:{ color:'#475569', font:{size:10} }, title:{ display:true, text:'费率(%)', color:'#475569', font:{size:10} } },
         y2: {
-          position: 'right',
-          grid: { display: false },
-          ticks: { color: '#8b5cf6', font: { size: 10 }, callback: v => v.toFixed(2) },
-          min: -1, max: 1,
-          title: { display: true, text: '斜率', color: '#8b5cf6', font: { size: 10 } }
+          position:'right', grid:{ display:false },
+          ticks:{ color:'#8b5cf6', font:{size:10}, callback: v => v.toFixed(2) },
+          min:-1, max:1,
+          title:{ display:true, text:'斜率', color:'#8b5cf6', font:{size:10} }
         }
       }
     }
   });
 }
 
-// ==================== Data Processing ====================
-function getDisplayData() {
-  if (timeRangeMinutes >= 99999) return allData;
-  const cutoff = Date.now() - timeRangeMinutes * 60 * 1000;
-  return allData.filter(d => d.ts_ms >= cutoff);
-}
+// ════════════════════════════════════════════════
+//  Annotation Builder — KEY FIX HERE
+// ════════════════════════════════════════════════
+function buildAnnotations(data) {
+  const pa = {};   // price chart annotations
+  const fa = {};   // FR chart annotations
 
-function formatTime(tsMs) {
-  const d = new Date(tsMs);
-  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
-}
-
-function formatDateTime(tsMs) {
-  const d = new Date(tsMs);
-  return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
-}
-
-function updateCharts() {
-  displayData = getDisplayData();
-  if (!displayData.length) return;
-
-  const labels = displayData.map(d => formatTime(d.ts_ms));
-  const prices = displayData.map(d => d.last_price);
-  const frs = displayData.map(d => d.funding_rate);
-  const slopes = displayData.map(d => d.slope || 0);
-
-  // Build annotations
-  const priceAnnotations = {};
-  const frAnnotations = {};
-
-  // Add threshold lines for FR chart
-  frAnnotations['thresh_pos'] = {
-    type: 'line', yMin: 0.4, yMax: 0.4, borderColor: 'rgba(239,68,68,0.5)',
-    borderWidth: 1.5, borderDash: [5,5],
-    label: { content: '+0.4%', display: true, color: '#ef4444', font: { size: 9 } }
+  // ── 1. Fixed threshold lines on FR chart ──────────────────
+  fa['thr_pos'] = {
+    type:'line', yMin:0.4, yMax:0.4, yScaleID:'y',
+    borderColor:'rgba(239,68,68,.55)', borderWidth:1.5, borderDash:[6,4],
+    label:{ content:'+0.4%', display:true, position:'end', color:'#ef4444', font:{size:9}, backgroundColor:'rgba(0,0,0,.4)', padding:3 }
   };
-  frAnnotations['thresh_neg'] = {
-    type: 'line', yMin: -0.4, yMax: -0.4, borderColor: 'rgba(239,68,68,0.5)',
-    borderWidth: 1.5, borderDash: [5,5],
-    label: { content: '-0.4%', display: true, color: '#ef4444', font: { size: 9 } }
+  fa['thr_neg'] = {
+    type:'line', yMin:-0.4, yMax:-0.4, yScaleID:'y',
+    borderColor:'rgba(139,92,246,.55)', borderWidth:1.5, borderDash:[6,4],
+    label:{ content:'-0.4%', display:true, position:'end', color:'#a78bfa', font:{size:9}, backgroundColor:'rgba(0,0,0,.4)', padding:3 }
   };
-  frAnnotations['zero'] = {
-    type: 'line', yMin: 0, yMax: 0, borderColor: 'rgba(255,255,255,0.15)', borderWidth: 1
+  fa['zero'] = {
+    type:'line', yMin:0, yMax:0, yScaleID:'y',
+    borderColor:'rgba(255,255,255,.1)', borderWidth:1
   };
 
-  // Find high funding rate regions and settlement hours
-  let inHighFR = false, boxStart = 0, boxCount = 0;
+  // ── 2. High funding rate background boxes ──────────────────
+  //  ONLY paint when |fr| > 0.4  (positive red, negative purple)
+  let boxState = null;   // { start, isPos }
+  let boxIdx   = 0;
 
-  displayData.forEach((d, i) => {
-    // High funding rate box (>0.4%)
-    const isHigh = Math.abs(d.funding_rate || 0) > 0.4;
-    if (isHigh && !inHighFR) { inHighFR = true; boxStart = i; }
-    if (!isHigh && inHighFR) {
-      inHighFR = false;
-      const key = `highFR_${boxCount++}`;
-      const color = displayData[boxStart].funding_rate > 0 
-        ? 'rgba(239,68,68,0.12)' : 'rgba(139,92,246,0.12)';
-      const boxObj = {
-        type: 'box',
-        xMin: boxStart, xMax: i,
-        backgroundColor: color,
-        borderColor: 'transparent'
+  for (let i = 0; i < data.length; i++) {
+    const fr       = data[i].funding_rate ?? 0;
+    const isHighP  = fr  >  0.4;
+    const isHighN  = fr  < -0.4;
+    const isHigh   = isHighP || isHighN;
+
+    if (isHigh) {
+      if (!boxState) {
+        boxState = { start:i, isPos:isHighP };
+      } else if (boxState.isPos !== isHighP) {
+        // polarity flipped — close old, open new
+        _addFRBox(pa, fa, boxState.start, i - 1, boxState.isPos, boxIdx++);
+        boxState = { start:i, isPos:isHighP };
+      }
+    } else {
+      if (boxState) {
+        _addFRBox(pa, fa, boxState.start, i - 1, boxState.isPos, boxIdx++);
+        boxState = null;
+      }
+    }
+  }
+  // close trailing open box
+  if (boxState) {
+    _addFRBox(pa, fa, boxState.start, data.length - 1, boxState.isPos, boxIdx++);
+  }
+
+  // ── 3. Settlement node vertical lines + pre-hour warning + H/L marks ──
+  // Nodes: UTC 0,4,8,12,16,20  →  Beijing(UTC+8): 8,12,16,20,0,4
+  // All labels shown in BEIJING TIME (UTC+8).
+  // (A) Yellow dashed line AT the settlement node
+  // (B) Orange dashed "1h warning" line at the hour BEFORE each node
+  // (C) Red dot H + Blue dot L: highest/lowest price in the 60min window before the node
+  const SETTLE_HOURS = new Set([0, 4, 8, 12, 16, 20]);   // UTC hours
+  const WARN_HOURS   = new Set([23, 3, 7, 11, 15, 19]);  // UTC hours = 1h before each node
+
+  // UTC hour → Beijing hour label for the settlement node
+  // UTC 0→8, 4→12, 8→16, 12→20, 16→0(24), 20→4
+  const UTC_TO_BJT_SETTLE = { 0:8, 4:12, 8:16, 12:20, 16:0, 20:4 };
+  // UTC warning hour → BJT label of the node it precedes
+  // UTC 23→BJT 8(次日), 3→12, 7→16, 11→20, 15→0(24), 19→4
+  const UTC_TO_BJT_WARN   = { 23:8, 3:12, 7:16, 11:20, 15:0, 19:4 };
+
+  // Format hour as "HH:00"，0点显示为"24:00"更直觉
+  const fmtHour = h => h === 0 ? '24:00' : `${String(h).padStart(2,'0')}:00`;
+
+  let lastSettleIdx = -99;
+  let lastWarnIdx   = -99;
+
+  for (let i = 0; i < data.length; i++) {
+    const d    = data[i];
+    const dt   = new Date(d.ts_ms);
+    const hUTC = dt.getUTCHours();
+    const mUTC = dt.getUTCMinutes();
+
+    // ── (B) Pre-warning line ──
+    if (WARN_HOURS.has(hUTC) && mUTC < 2 && (i - lastWarnIdx) >= 3) {
+      lastWarnIdx = i;
+      const bjtNode   = UTC_TO_BJT_WARN[hUTC];
+      const warnLabel = `距${fmtHour(bjtNode)}结算 1H`;
+      const warnLine  = {
+        type:'line', xMin:i, xMax:i,
+        borderColor:'rgba(251,146,60,.80)',
+        borderWidth:1.5, borderDash:[4,4],
+        label:{ content:warnLabel, display:true, position:'start',
+                color:'#fb923c', font:{size:8, weight:'bold'},
+                backgroundColor:'rgba(0,0,0,.55)', padding:3 }
       };
-      priceAnnotations[key] = { ...boxObj };
-      frAnnotations[key] = { ...boxObj };
+      pa[`warn_${i}`] = { ...warnLine };
+      fa[`warn_${i}`] = { ...warnLine };
     }
 
-    // Settlement hour marker
-    if (d.is_settlement_hour) {
-      const skey = `settle_${i}`;
-      const settleBox = {
-        type: 'box',
-        xMin: Math.max(0, i - 1), xMax: Math.min(displayData.length - 1, i + 5),
-        backgroundColor: 'rgba(245,158,11,0.08)',
-        borderColor: 'rgba(245,158,11,0.4)',
-        borderWidth: 1
-      };
-      priceAnnotations[skey] = { ...settleBox };
-      frAnnotations[skey] = { ...settleBox };
+    // ── (A) Settlement node line ──
+    if (!SETTLE_HOURS.has(hUTC) || mUTC >= 2) continue;
+    if (i - lastSettleIdx < 3) continue;
+    lastSettleIdx = i;
+
+    const bjtHour = UTC_TO_BJT_SETTLE[hUTC];
+    const label   = `${fmtHour(bjtHour)}结算`;
+
+    const lineObj = {
+      type:'line', xMin:i, xMax:i,
+      borderColor:'rgba(245,158,11,.75)',
+      borderWidth:2, borderDash:[5,3],
+      label:{ content:label, display:true, position:'start',
+              color:'#f59e0b', font:{size:8, weight:'bold'},
+              backgroundColor:'rgba(0,0,0,.55)', padding:3 }
+    };
+    pa[`settle_${i}`] = { ...lineObj };
+    fa[`settle_${i}`] = { ...lineObj };
+
+    // ── (C) Find H/L in the 60min window before this node ──
+    const windowMs = 60 * 60 * 1000;
+    const nodeTs   = d.ts_ms - mUTC * 60000;
+    const winStart = nodeTs - windowMs;
+
+    let hiPrice = -Infinity, hiIdx = -1;
+    let loPrice =  Infinity, loIdx = -1;
+
+    for (let j = i - 1; j >= 0; j--) {
+      if (data[j].ts_ms < winStart) break;
+      const p = data[j].last_price;
+      if (p == null || p <= 0) continue;
+      if (p > hiPrice) { hiPrice = p; hiIdx = j; }
+      if (p < loPrice) { loPrice = p; loIdx = j; }
     }
-  });
 
-  // Close any open box
-  if (inHighFR) {
-    const key = `highFR_${boxCount}`;
-    const boxObj = { type: 'box', xMin: boxStart, xMax: displayData.length - 1, backgroundColor: 'rgba(239,68,68,0.12)', borderColor: 'transparent' };
-    priceAnnotations[key] = boxObj;
-    frAnnotations[key] = { ...boxObj };
+    if (hiIdx >= 0 && hiIdx !== loIdx) {
+      pa[`hi_${i}`] = {
+        type:'point', xValue:hiIdx, yValue:hiPrice,
+        backgroundColor:'rgba(239,68,68,0.85)',
+        borderColor:'#ef4444', borderWidth:1.5, radius:5,
+        label:{ content:`H ${hiPrice.toFixed(1)}`,
+                display:true, position:'top',
+                color:'#fca5a5', font:{size:8},
+                backgroundColor:'rgba(0,0,0,.55)', padding:2 }
+      };
+    }
+
+    if (loIdx >= 0 && hiIdx !== loIdx) {
+      pa[`lo_${i}`] = {
+        type:'point', xValue:loIdx, yValue:loPrice,
+        backgroundColor:'rgba(59,130,246,0.85)',
+        borderColor:'#3b82f6', borderWidth:1.5, radius:5,
+        label:{ content:`L ${loPrice.toFixed(1)}`,
+                display:true, position:'bottom',
+                color:'#93c5fd', font:{size:8},
+                backgroundColor:'rgba(0,0,0,.55)', padding:2 }
+      };
+    }
   }
 
-  // Update price chart
-  priceChart.data.labels = labels;
-  priceChart.data.datasets[0].data = prices;
-  priceChart.options.plugins.annotation.annotations = priceAnnotations;
-
-  // Dynamic Y axis for price
-  const validPrices = prices.filter(p => p != null && p > 0);
-  if (validPrices.length) {
-    const pMin = Math.min(...validPrices);
-    const pMax = Math.max(...validPrices);
-    const pad = (pMax - pMin) * 0.05 || pMin * 0.01;
-    priceChart.options.scales.y.min = pMin - pad;
-    priceChart.options.scales.y.max = pMax + pad;
-  }
-  priceChart.update('none');
-
-  // Update FR chart
-  frChart.data.labels = labels;
-  frChart.data.datasets[0].data = frs;
-  frChart.data.datasets[1].data = slopes;
-  frChart.options.plugins.annotation.annotations = frAnnotations;
-
-  // Dynamic Y axis for FR
-  const validFRs = frs.filter(f => f != null);
-  if (validFRs.length) {
-    const fMin = Math.min(...validFRs, -0.1);
-    const fMax = Math.max(...validFRs, 0.1);
-    const fPad = Math.max((fMax - fMin) * 0.1, 0.05);
-    frChart.options.scales.y.min = Math.max(-1, fMin - fPad);
-    frChart.options.scales.y.max = Math.min(1, fMax + fPad);
-  }
-  frChart.update('none');
+  return { pa, fa };
 }
 
+function _addFRBox(pa, fa, startIdx, endIdx, isPos, idx) {
+  const bgP   = 'rgba(239,68,68,0.13)';   // red for >+0.4%
+  const bgN   = 'rgba(139,92,246,0.13)';  // purple for <-0.4%
+  const bdP   = 'rgba(239,68,68,0.3)';
+  const bdN   = 'rgba(139,92,246,0.3)';
+  const bg    = isPos ? bgP : bgN;
+  const bd    = isPos ? bdP : bdN;
+
+  const box = {
+    type:'box',
+    xMin:startIdx, xMax:endIdx,
+    backgroundColor:bg, borderColor:bd, borderWidth:1
+  };
+  pa[`frbox_${idx}`] = { ...box };
+  fa[`frbox_${idx}`] = { ...box };
+}
+
+// ════════════════════════════════════════════════
+//  Render Charts
+// ════════════════════════════════════════════════
+function renderPrice(data) {
+  if (!data.length) return;
+  const slice = timeSlice(data, priceRange);
+  const labels = slice.map(d => fmtTime(d.ts_ms, data));
+  const prices = slice.map(d => d.last_price);
+  const { pa } = buildAnnotations(slice);
+
+  priceChartObj.data.labels = labels;
+  priceChartObj.data.datasets[0].data = prices;
+  priceChartObj.options.plugins.annotation.annotations = pa;
+
+  const valid = prices.filter(p => p > 0);
+  if (valid.length) {
+    const lo = Math.min(...valid), hi = Math.max(...valid);
+    const pad = (hi - lo) * 0.06 || hi * 0.005;
+    priceChartObj.options.scales.y.min = lo - pad;
+    priceChartObj.options.scales.y.max = hi + pad;
+  }
+  priceChartObj.update('none');
+}
+
+function renderFR(data) {
+  if (!data.length) return;
+  const slice  = timeSlice(data, frRange);
+  const labels = slice.map(d => fmtTime(d.ts_ms, data));
+  const frs    = slice.map(d => d.funding_rate);
+  const slopes = slice.map(d => d.slope ?? 0);
+  const { fa } = buildAnnotations(slice);
+
+  frChartObj.data.labels = labels;
+  frChartObj.data.datasets[0].data = frs;
+  frChartObj.data.datasets[1].data = slopes;
+  frChartObj.options.plugins.annotation.annotations = fa;
+
+  const valid = frs.filter(f => f != null);
+  if (valid.length) {
+    const lo = Math.min(...valid, -0.05), hi = Math.max(...valid, 0.05);
+    const pad = Math.max((hi - lo) * 0.12, 0.02);
+    frChartObj.options.scales.y.min = Math.max(-1.05, lo - pad);
+    frChartObj.options.scales.y.max = Math.min(1.05,  hi + pad);
+  }
+  frChartObj.update('none');
+}
+
+// ════════════════════════════════════════════════
+//  Helpers
+// ════════════════════════════════════════════════
+function timeSlice(data, minutes) {
+  if (minutes >= 99999) return data;
+  const cutoff = Date.now() - minutes * 60000;
+  // if viewing historical data older than now, cut from end
+  const last = data[data.length - 1];
+  if (last && last.ts_ms < Date.now() - 86400000) {
+    // historical: take last N minutes of dataset
+    const base = last.ts_ms - minutes * 60000;
+    return data.filter(d => d.ts_ms >= base);
+  }
+  return data.filter(d => d.ts_ms >= cutoff);
+}
+
+function fmtTime(tsMs, allDataRef) {
+  // if data spans >1 day, show date+time
+  const d = new Date(tsMs);
+  if (allDataRef && allDataRef.length > 1) {
+    const span = allDataRef[allDataRef.length-1].ts_ms - allDataRef[0].ts_ms;
+    if (span > 86400000) {
+      return `${d.getMonth()+1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+  }
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function pad2(n) { return String(n).padStart(2,'0'); }
+
+function fmtDateTime(tsMs) {
+  const d = new Date(tsMs);
+  return `${d.getMonth()+1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+// ════════════════════════════════════════════════
+//  Stats + Situation
+// ════════════════════════════════════════════════
 function updateStats() {
   if (!allData.length) return;
-  const latest = allData[allData.length - 1];
-  const past = allData[Math.max(0, allData.length - 240)]; // ~4h ago
+  const lat  = allData[allData.length - 1];
+  const ago  = allData[Math.max(0, allData.length - 240)];
 
   // Price
-  const price = latest.last_price;
-  const oldPrice = past.last_price || price;
-  const priceChange = ((price - oldPrice) / oldPrice * 100).toFixed(2);
-  document.getElementById('statPrice').textContent = price ? `$${price.toFixed(2)}` : '--';
-  document.getElementById('statPriceChange').innerHTML = price ? 
-    `<span style="color:${parseFloat(priceChange)>=0?'var(--green)':'var(--red)'}">
-      ${parseFloat(priceChange)>=0?'▲':'▼'} ${Math.abs(priceChange)}%
-    </span>` : '--';
+  const price = lat.last_price;
+  const oldP  = ago.last_price || price;
+  const pChg  = ((price - oldP) / oldP * 100).toFixed(2);
+  el('statPrice').textContent = price ? `$${price.toFixed(2)}` : '--';
+  el('statPrice').style.color = parseFloat(pChg) >= 0 ? 'var(--accent)' : 'var(--red)';
+  el('statPriceChg').innerHTML = `<span style="color:${parseFloat(pChg)>=0?'var(--green)':'var(--red)'}">${parseFloat(pChg)>=0?'▲':'▼'} ${Math.abs(pChg)}%</span>`;
 
-  // Funding Rate
-  const fr = latest.funding_rate;
-  document.getElementById('statFR').textContent = fr != null ? `${fr.toFixed(4)}%` : '--';
-  document.getElementById('statFR').style.color = fr > 0.4 ? 'var(--red)' : fr < -0.4 ? 'var(--purple)' : fr > 0 ? 'var(--green)' : 'var(--red)';
-  const nextFR = latest.next_funding_rate;
-  document.getElementById('statFRNext').textContent = nextFR != null ? `预测: ${nextFR.toFixed(4)}%` : '--';
+  // FR
+  const fr = lat.funding_rate;
+  el('statFR').textContent = fr != null ? `${fr.toFixed(4)}%` : '--';
+  el('statFR').style.color = Math.abs(fr||0) > 0.4 ? 'var(--red)' : fr >= 0 ? 'var(--green)' : '#a78bfa';
+  const nfr = lat.next_funding_rate;
+  el('statFRNext').textContent = nfr != null ? `预测: ${nfr.toFixed(4)}%` : '预测: --';
 
   // Slope
-  const slope = latest.slope || 0;
-  document.getElementById('statSlope').textContent = slope.toFixed(3);
-  document.getElementById('statSlope').style.color = slope > 0 ? 'var(--green)' : slope < 0 ? 'var(--red)' : 'var(--muted)';
-  document.getElementById('statSlopeTrend').textContent = slope > 0.3 ? '↑ 快速上升' : slope < -0.3 ? '↓ 快速下降' : Math.abs(slope) < 0.1 ? '→ 基本稳定' : slope > 0 ? '↗ 缓慢上升' : '↘ 缓慢下降';
+  const sl = lat.slope ?? 0;
+  el('statSlope').textContent = sl.toFixed(3);
+  el('statSlope').style.color = sl > 0 ? 'var(--green)' : sl < 0 ? 'var(--red)' : 'var(--muted)';
+  el('statSlopeTrend').textContent = sl > 0.3 ? '↑ 快速上升' : sl < -0.3 ? '↓ 快速下降' : Math.abs(sl)<0.1 ? '→ 稳定' : sl>0 ? '↗ 缓慢上升' : '↘ 缓慢下降';
 
-  // Next funding time
-  if (latest.next_funding_time) {
-    const nextFundDate = new Date(latest.next_funding_time);
-    document.getElementById('statNextFund').textContent = nextFundDate.toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
-    const diff = latest.next_funding_time - Date.now();
-    const h = Math.floor(diff / 3600000);
-    const m = Math.floor((diff % 3600000) / 60000);
-    document.getElementById('statNextCountdown').textContent = diff > 0 ? `${h}h ${m}m 后结算` : '即将结算';
+  // Next funding
+  if (lat.next_funding_time) {
+    const nf = new Date(lat.next_funding_time);
+    el('statNextFund').textContent = `${pad2(nf.getHours())}:${pad2(nf.getMinutes())}`;
+    const diff = lat.next_funding_time - Date.now();
+    const h = Math.floor(diff/3600000), m = Math.floor((diff%3600000)/60000);
+    el('statNextCd').textContent = diff > 0 ? `${h}h ${m}m 后结算` : '即将结算';
   }
 
   // Count
-  document.getElementById('statCount').textContent = allData.length;
+  el('statCount').textContent = allData.length;
   if (allData.length > 1) {
-    const first = new Date(allData[0].ts_ms);
-    const diffH = ((Date.now() - first.getTime()) / 3600000).toFixed(1);
-    document.getElementById('statTimeRange').textContent = `最近 ${diffH}h 数据`;
+    const diffH = ((Date.now() - allData[0].ts_ms) / 3600000).toFixed(1);
+    el('statRange').textContent = `≈${diffH}h 数据`;
   }
 
-  // FR 24H High/Low
-  const last1440 = allData.slice(-1440);
-  const frs1440 = last1440.map(d => d.funding_rate).filter(f => f != null);
-  if (frs1440.length) {
-    document.getElementById('frHigh24').textContent = `${Math.max(...frs1440).toFixed(4)}%`;
-    document.getElementById('frLow24').textContent = `${Math.min(...frs1440).toFixed(4)}%`;
+  // FR 24H extremes
+  const frs24 = allData.slice(-1440).map(d=>d.funding_rate).filter(f=>f!=null);
+  if (frs24.length) {
+    el('frHigh24').textContent = `${Math.max(...frs24).toFixed(4)}%`;
+    el('frLow24').textContent  = `${Math.min(...frs24).toFixed(4)}%`;
   }
 
   // Slope bar
-  updateSlopeBar(slope);
+  const clip = Math.max(-1, Math.min(1, sl));
+  const pct  = Math.abs(clip) * 50;
+  el('slopeVal').textContent = clip.toFixed(3);
+  el('slopeVal').style.color = clip>0 ? 'var(--green)' : clip<0 ? 'var(--red)' : 'var(--muted)';
+  const bar = el('slopeFill');
+  if (clip >= 0) { bar.style.left='50%'; bar.style.width=pct+'%'; bar.style.background='rgba(16,185,129,.7)'; }
+  else           { bar.style.left=(50-pct)+'%'; bar.style.width=pct+'%'; bar.style.background='rgba(239,68,68,.7)'; }
 
   // Situation
-  updateSituation(latest);
+  updateSituation(lat);
 
   // Last update
-  document.getElementById('lastUpdate').textContent = `更新: ${new Date().toLocaleTimeString('zh-CN')}`;
+  el('lastUpdate').textContent = `更新: ${new Date().toLocaleTimeString('zh-CN')}`;
 }
 
-function updateSlopeBar(slope) {
-  const bar = document.getElementById('slopeBar');
-  const val = document.getElementById('slopeValue');
-  const clipped = Math.max(-1, Math.min(1, slope));
-  const pct = Math.abs(clipped) * 50;
+function updateSituation(rec) {
+  const banner = el('sitBanner');
+  const icon   = el('sitIcon');
+  const title  = el('sitTitle');
+  const sub    = el('sitDesc');
+  const sit    = rec.situation || 'unknown';
+  const desc   = rec.situation_desc || '';
 
-  val.textContent = clipped.toFixed(3);
-  val.style.color = clipped > 0 ? 'var(--green)' : clipped < 0 ? 'var(--red)' : 'var(--muted)';
-
-  if (clipped >= 0) {
-    bar.style.left = '50%';
-    bar.style.width = pct + '%';
-    bar.style.background = `rgba(16,185,129,0.7)`;
-  } else {
-    bar.style.left = (50 - pct) + '%';
-    bar.style.width = pct + '%';
-    bar.style.background = `rgba(239,68,68,0.7)`;
-  }
+  banner.className = 'sit-banner';
+  const map = {
+    'situation1_alert': ['s-1a','🚨','【高度警惕】股价↑ + 费率↑ → 诱多信号！'],
+    'situation1':       ['s-1', '⚠️','情况1：股价↑ + 费率↑ → 疑似诱多'],
+    'situation2':       ['s-2', '📉','情况2：股价↓ + 费率↑ → 加速下跌，低点或在4H最后1H'],
+    'situation3':       ['s-3', '✅','情况3：股价↑ + 费率↓ → 真实上涨信号'],
+    'situation4':       ['s-4', '🌀','情况4：费率极低 → 股价无序波动'],
+    'situation_other':  ['s-other','📊','股价↓ + 费率↓'],
+  };
+  const m = map[sit] || ['s-unknown','🔄','等待数据…'];
+  banner.classList.add(m[0]);
+  icon.textContent  = m[1];
+  title.textContent = m[2];
+  sub.textContent   = desc || '等待更多数据计算';
 }
 
-function updateSituation(latest) {
-  const panel = document.getElementById('situationPanel');
-  const icon = document.getElementById('sitIcon');
-  const title = document.getElementById('sitTitle');
-  const desc = document.getElementById('sitDesc');
+// ════════════════════════════════════════════════
+//  Events
+// ════════════════════════════════════════════════
+function tryAddEvent(rec) {
+  const fr = rec.funding_rate ?? 0;
+  let type='', badge='', color='', bgColor='';
 
-  const sit = latest.situation || 'unknown';
-  const sitDesc = latest.situation_desc || '';
-
-  panel.className = 'situation-panel';
-  
-  if (sit === 'situation1_alert') {
-    panel.classList.add('sit-1-alert');
-    icon.textContent = '🚨';
-    title.textContent = '情况1【高度警惕】股价↑ + 费率↑ → 诱多信号！';
-  } else if (sit === 'situation1') {
-    panel.classList.add('sit-1');
-    icon.textContent = '⚠️';
-    title.textContent = '情况1：股价↑ + 费率↑ → 疑似诱多，注意风险';
-  } else if (sit === 'situation2') {
-    panel.classList.add('sit-2');
-    icon.textContent = '📉';
-    title.textContent = '情况2：股价↓ + 费率↑ → 加速下跌，低点或在4H最后1H';
-  } else if (sit === 'situation3') {
-    panel.classList.add('sit-3');
-    icon.textContent = '✅';
-    title.textContent = '情况3：股价↑ + 费率↓ → 真实上涨信号';
-  } else if (sit === 'situation4') {
-    panel.classList.add('sit-4');
-    icon.textContent = '🌀';
-    title.textContent = '情况4：费率极低 → 股价无序波动，方向不明';
-  } else if (sit === 'situation_other') {
-    panel.classList.add('sit-other');
-    icon.textContent = '📊';
-    title.textContent = '股价↓ + 费率↓';
-  } else {
-    panel.classList.add('sit-unknown');
-    icon.textContent = '🔄';
-    title.textContent = '数据加载中...';
+  if (rec.situation === 'situation1_alert') {
+    type='alert'; badge='🚨 诱多警告'; color='var(--red)'; bgColor='rgba(239,68,68,.15)';
+  } else if (Math.abs(fr) > 0.4) {
+    badge = fr > 0 ? `⬆ 高费率 ${fr.toFixed(4)}%` : `⬇ 低费率 ${fr.toFixed(4)}%`;
+    color = fr > 0 ? 'var(--red)' : '#a78bfa';
+    bgColor = fr > 0 ? 'rgba(239,68,68,.15)' : 'rgba(139,92,246,.15)';
+    type='high_fr';
+  } else if (rec.is_settlement_hour) {
+    type='settle'; badge='⏰ 结算整点'; color='var(--yellow)'; bgColor='rgba(245,158,11,.12)';
   }
-  desc.textContent = sitDesc || '等待更多数据计算';
-}
-
-// ==================== Events ====================
-function addEvent(record) {
-  const fr = record.funding_rate || 0;
-  let type = null, badge = '', color = '', badgeColor = '';
-
-  if (record.is_settlement_hour && record.funding_rate != null) {
-    type = 'settlement';
-    badge = '结算整点';
-    color = 'var(--yellow)';
-    badgeColor = 'rgba(245,158,11,0.2)';
-  }
-  if (Math.abs(fr) > 0.4) {
-    type = 'high_fr';
-    badge = fr > 0 ? `高费率 ${fr.toFixed(4)}%` : `低费率 ${fr.toFixed(4)}%`;
-    color = fr > 0 ? 'var(--red)' : 'var(--purple)';
-    badgeColor = fr > 0 ? 'rgba(239,68,68,0.15)' : 'rgba(139,92,246,0.15)';
-  }
-  if (record.situation === 'situation1_alert') {
-    type = 'alert';
-    badge = '🚨 诱多警告';
-    color = 'var(--red)';
-    badgeColor = 'rgba(239,68,68,0.15)';
-  }
-
   if (!type) return;
 
-  const existingLast = events[0];
-  if (existingLast && existingLast.badge === badge && 
-      (record.ts_ms - existingLast.ts_ms) < 120000) return;
+  // deduplicate: skip if same badge within 2min
+  if (events.length && events[0].badge === badge && (rec.ts_ms - events[0].ts_ms) < 120000) return;
 
-  events.unshift({
-    ts_ms: record.ts_ms,
-    badge,
-    color,
-    badgeColor,
-    desc: record.situation_desc || `价格: $${record.last_price?.toFixed(2)} | 斜率: ${record.slope?.toFixed(3)}`
-  });
-  if (events.length > 50) events.pop();
+  events.unshift({ ts_ms:rec.ts_ms, badge, color, bgColor, desc: rec.situation_desc || `价格:$${rec.last_price?.toFixed(2)} | 斜率:${rec.slope?.toFixed(3)}` });
+  if (events.length > 60) events.pop();
   renderEvents();
 }
 
 function renderEvents() {
-  const list = document.getElementById('eventsList');
+  const list = el('eventsList');
   if (!events.length) {
-    list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px;">暂无事件记录</div>';
+    list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px">暂无事件</div>';
     return;
   }
   list.innerHTML = events.map(e => `
-    <div class="event-item">
-      <div class="event-badge" style="background:${e.badgeColor};color:${e.color};">${e.badge}</div>
-      <div class="event-time">${formatDateTime(e.ts_ms)}</div>
-      <div class="event-desc">${e.desc}</div>
+    <div class="ev-item">
+      <div class="ev-badge" style="background:${e.bgColor};color:${e.color}">${e.badge}</div>
+      <div class="ev-time">${fmtDateTime(e.ts_ms)}</div>
+      <div class="ev-desc">${e.desc}</div>
     </div>
   `).join('');
 }
 
-// ==================== API Calls ====================
-async function loadHistory(limit = 1440) {
-  try {
-    const res = await fetch(`/api/history?limit=${limit}`);
-    const json = await res.json();
-    if (json.data) {
-      allData = json.data;
-      // Rebuild events from history
-      events = [];
-      allData.forEach(r => addEvent(r));
-      updateCharts();
-      updateStats();
-    }
-  } catch(e) {
-    console.error('Failed to load history:', e);
-  }
+// ════════════════════════════════════════════════
+//  Time range buttons
+// ════════════════════════════════════════════════
+function setRange(min, btn) {
+  const chart = btn.dataset.chart;
+  // update active state for same-chart buttons only
+  document.querySelectorAll(`.tbtn[data-chart="${chart}"]`).forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if (chart === 'price') { priceRange = min; renderPrice(priceData.length ? priceData : allData); }
+  else                   { frRange    = min; renderFR(frData.length ? frData : allData); }
 }
 
-async function loadLatest() {
-  if (!isLive) return;
-  try {
-    const res = await fetch('/api/latest');
-    const record = await res.json();
-    if (record && record.ts_ms) {
-      // Check if it's new
-      const last = allData[allData.length - 1];
-      if (!last || record.ts_ms > last.ts_ms) {
-        allData.push(record);
-        if (allData.length > 4320) allData.shift();
-        addEvent(record);
-        updateCharts();
-        updateStats();
-      }
-    }
-    document.getElementById('statusText').textContent = '实时监控中';
-  } catch(e) {
-    document.getElementById('statusText').textContent = '连接断开';
-    console.error('Failed to fetch latest:', e);
+// ════════════════════════════════════════════════
+//  Date picker per chart
+// ════════════════════════════════════════════════
+async function onDatePick(chart, date) {
+  if (!date) { goLive(chart); return; }
+
+  const data = await fetchDateData(date);
+  if (!data) return;
+
+  if (chart === 'price') {
+    priceData = data;
+    priceDateMode = date;
+    renderPrice(priceData);
+  } else {
+    frData = data;
+    frDateMode = date;
+    renderFR(frData);
   }
+  el('statusText').textContent = `查看历史 ${date}`;
 }
 
+function goLive(which) {
+  if (which === 'price' || which === 'both') {
+    priceData = []; priceDateMode = 'live';
+    el('priceDateSel').value = '';
+    renderPrice(allData);
+  }
+  if (which === 'fr' || which === 'both') {
+    frData = []; frDateMode = 'live';
+    el('frDateSel').value = '';
+    renderFR(allData);
+  }
+  if (priceDateMode === 'live' && frDateMode === 'live') el('statusText').textContent = '实时监控中';
+}
+
+async function fetchDateData(date) {
+  try {
+    const r = await fetch(`/api/history/${date}`);
+    const j = await r.json();
+    return j.data || null;
+  } catch(e) { console.error(e); return null; }
+}
+
+// ════════════════════════════════════════════════
+//  Date list population (bottom panel + selects)
+// ════════════════════════════════════════════════
 async function loadDates() {
   try {
-    const res = await fetch('/api/dates');
-    const json = await res.json();
-    const dateList = document.getElementById('dateList');
-    const today = new Date().toISOString().slice(0, 10);
-    
-    if (!json.dates || !json.dates.length) {
-      dateList.innerHTML = '<span style="color:var(--muted);font-size:12px;">暂无历史数据文件</span>';
-      return;
+    const r = await fetch('/api/dates');
+    const j = await r.json();
+    availDates = (j.dates || []).slice().reverse();  // newest first
+    const today = new Date().toISOString().slice(0,10);
+
+    // bottom pill list
+    const pills = el('dateList');
+    if (!availDates.length) {
+      pills.innerHTML = '<span style="color:var(--muted);font-size:12px">暂无历史数据</span>';
+    } else {
+      pills.innerHTML = availDates.map(d =>
+        `<button class="dpill ${d===today?'today':''}" onclick="pillClick('${d}',this)">${d}</button>`
+      ).join('');
     }
-    
-    dateList.innerHTML = json.dates.reverse().map(d => 
-      `<button class="date-btn ${d === today ? 'today' : ''}" onclick="loadDateHistory('${d}')">${d}</button>`
-    ).join('');
-  } catch(e) {
-    console.error('Failed to load dates:', e);
-  }
+
+    // populate both selects
+    const opts = ['<option value="">实时</option>',
+      ...availDates.map(d => `<option value="${d}">${d}${d===today?' (今天)':''}</option>`)
+    ].join('');
+    el('priceDateSel').innerHTML = opts;
+    el('frDateSel').innerHTML    = opts;
+
+    // restore current selection
+    if (priceDateMode !== 'live') el('priceDateSel').value = priceDateMode;
+    if (frDateMode    !== 'live') el('frDateSel').value    = frDateMode;
+  } catch(e) { console.error('loadDates', e); }
 }
 
-async function loadDateHistory(date) {
-  isLive = false;
-  document.getElementById('statusText').textContent = `查看历史 ${date}`;
-  document.querySelectorAll('.date-btn').forEach(b => b.classList.remove('active'));
-  event.target.classList.add('active');
-  
+function pillClick(date, btn) {
+  // clicking bottom pill updates BOTH charts
+  document.querySelectorAll('.dpill').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  el('priceDateSel').value = date;
+  el('frDateSel').value    = date;
+  onDatePick('price', date);
+  onDatePick('fr',    date);
+}
+
+// ════════════════════════════════════════════════
+//  Live data polling
+// ════════════════════════════════════════════════
+async function loadHistory(limit = 1440) {
   try {
-    const res = await fetch(`/api/history/${date}`);
-    const json = await res.json();
-    if (json.data) {
-      allData = json.data;
-      events = [];
-      allData.forEach(r => addEvent(r));
-      updateCharts();
+    const r = await fetch(`/api/history?limit=${limit}`);
+    const j = await r.json();
+    if (j.data) {
+      allData = j.data;
+      events  = [];
+      allData.forEach(d => tryAddEvent(d));
+      renderPrice(allData);
+      renderFR(allData);
       updateStats();
     }
+  } catch(e) { console.error('loadHistory', e); }
+}
+
+async function pollLatest() {
+  if (priceDateMode !== 'live' && frDateMode !== 'live') return;  // both in history mode
+  try {
+    const r   = await fetch('/api/latest');
+    const rec = await r.json();
+    if (rec && rec.ts_ms) {
+      const last = allData[allData.length - 1];
+      if (!last || rec.ts_ms > last.ts_ms) {
+        allData.push(rec);
+        if (allData.length > 4320) allData.shift();
+        tryAddEvent(rec);
+        updateStats();
+        if (priceDateMode === 'live') renderPrice(allData);
+        if (frDateMode    === 'live') renderFR(allData);
+      }
+    }
+    el('statusText').textContent = '实时监控中';
   } catch(e) {
-    console.error('Failed to load date history:', e);
+    el('statusText').textContent = '连接断开';
   }
 }
 
-function loadLiveData() {
-  isLive = true;
-  document.getElementById('statusText').textContent = '实时监控中';
-  document.querySelectorAll('.date-btn').forEach(b => b.classList.remove('active'));
-  loadHistory(1440);
-}
+// ════════════════════════════════════════════════
+//  Util
+// ════════════════════════════════════════════════
+function el(id) { return document.getElementById(id); }
 
-function setTimeRange(minutes) {
-  timeRangeMinutes = minutes;
-  document.querySelectorAll('.ctrl-btn').forEach(b => b.classList.remove('active'));
-  event.target.classList.add('active');
-  updateCharts();
-}
-
-// ==================== Init ====================
+// ════════════════════════════════════════════════
+//  Init
+// ════════════════════════════════════════════════
 async function init() {
   createCharts();
   await loadHistory(1440);
   await loadDates();
-  
-  // Poll for new data every 15 seconds
-  setInterval(loadLatest, 15000);
-  // Refresh dates every 10 minutes
-  setInterval(loadDates, 600000);
+  setInterval(pollLatest, 15000);
+  setInterval(loadDates,  600000);
 }
 
 init();

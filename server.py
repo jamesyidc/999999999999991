@@ -45,6 +45,66 @@ data_lock = threading.Lock()
 SLOPE_WINDOW = 5
 
 
+def load_jsonl_files_to_memory():
+    """
+    启动时从磁盘JSONL文件加载历史数据到memory_data。
+    加载最近7天的所有文件，按时间戳排序后保留最新MAX_MEMORY_RECORDS条。
+    防止重启后内存缓存为空导致API数据断档。
+    """
+    global memory_data
+    all_records = []
+    
+    try:
+        files = sorted([
+            f for f in os.listdir(DATA_DIR)
+            if f.startswith('skhynix_') and f.endswith('.jsonl')
+        ])
+        # 只读最近7个文件（节省内存）
+        recent_files = files[-7:] if len(files) > 7 else files
+        
+        for fname in recent_files:
+            fpath = os.path.join(DATA_DIR, fname)
+            try:
+                with open(fpath, 'r', encoding='utf-8') as f:
+                    for line in f:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            rec = json.loads(line)
+                            # 确保有ts_ms字段，否则根据timestamp补充
+                            if 'ts_ms' not in rec and 'timestamp' in rec:
+                                try:
+                                    dt = datetime.fromisoformat(
+                                        rec['timestamp'].replace('Z', '+00:00')
+                                    )
+                                    rec['ts_ms'] = int(dt.timestamp() * 1000)
+                                except Exception:
+                                    pass
+                            all_records.append(rec)
+                        except json.JSONDecodeError:
+                            pass
+            except Exception as e:
+                logger.warning(f"Could not read {fpath}: {e}")
+        
+        # 按时间戳排序
+        all_records.sort(key=lambda r: r.get('ts_ms', 0))
+        
+        # 只保留最新MAX_MEMORY_RECORDS条
+        loaded = all_records[-MAX_MEMORY_RECORDS:]
+        
+        with data_lock:
+            memory_data = loaded
+        
+        logger.info(
+            f"[STARTUP] Loaded {len(loaded)} records from {len(recent_files)} JSONL file(s). "
+            f"Data range: {loaded[0].get('timestamp','?')[:19] if loaded else 'N/A'} "
+            f"→ {loaded[-1].get('timestamp','?')[:19] if loaded else 'N/A'}"
+        )
+    except Exception as e:
+        logger.error(f"[STARTUP] Failed to load JSONL data: {e}")
+
+
 def get_data_filename(dt=None):
     """按日期获取JSONL文件路径"""
     if dt is None:
@@ -205,9 +265,9 @@ def classify_situation(records):
 
 
 def is_settlement_hour(ts_ms):
-    """判断是否在结算整点小时（OKX每8小时结算一次：00:00, 08:00, 16:00 UTC）"""
+    """判断是否在资金费率结算节点（0,4,8,12,16,20 UTC），节点后5分钟内"""
     dt = datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
-    return dt.hour in [0, 8, 16] and dt.minute < 10  # 结算前后10分钟内
+    return dt.hour in [0, 4, 8, 12, 16, 20] and dt.minute < 5
 
 
 def save_record(record):
@@ -275,6 +335,11 @@ def data_collection_loop():
 @app.route('/')
 def index():
     return send_from_directory('static', 'index.html')
+
+
+@app.route('/favicon.ico')
+def favicon():
+    return '', 204
 
 
 @app.route('/api/latest')
@@ -390,6 +455,9 @@ def trigger_collect():
 if __name__ == '__main__':
     logger.info("Starting SKHynix Funding Rate Monitor...")
     logger.info(f"Monitoring: {INST_ID}")
+    
+    # ★ 第一步：从磁盘JSONL恢复历史数据，防止重启后内存为空
+    load_jsonl_files_to_memory()
     
     # 立即采集一次数据
     try:
